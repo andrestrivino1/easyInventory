@@ -7,6 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ __('common.restablecer_contraseña') }}</title>
+    @include('partials.brand-head')
     <style>
         * {
             margin: 0;
@@ -19,6 +20,8 @@
             background: #f4f4f4;
             height: 100vh;
             display: flex;
+            flex-direction: column;
+            gap: 18px;
             justify-content: center;
             align-items: center;
             position: relative;
@@ -305,6 +308,7 @@
             </div>
         </form>
     </div>
+    @include('partials.developer-credit')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const trigger = document.getElementById('languageTriggerLogin');

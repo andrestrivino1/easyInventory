@@ -138,4 +138,11 @@ return [
     'credito_vencido' => '信用已过期',
     'credito_por_vencer' => '信用即将到期',
     'vencimiento' => '到期',
+
+    // 关于系统 / 开发者署名
+    'acerca_del_sistema' => '关于系统',
+    'version' => '版本 :version',
+    'cerrar' => '关闭',
+    'desarrollado_por' => '开发者',
+    'derechos_reservados' => '© :year ATRIO。保留所有权利。',
 ];

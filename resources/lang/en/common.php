@@ -138,4 +138,11 @@ return [
     'credito_vencido' => 'Credit Expired',
     'credito_por_vencer' => 'Credit Expiring Soon',
     'vencimiento' => 'Expires',
+
+    // About the system / developer credit
+    'acerca_del_sistema' => 'About the system',
+    'version' => 'Version :version',
+    'cerrar' => 'Close',
+    'desarrollado_por' => 'Developed by',
+    'derechos_reservados' => '© :year ATRIO. All rights reserved.',
 ];

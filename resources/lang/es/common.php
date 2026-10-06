@@ -142,4 +142,11 @@ return [
     // Session Management
     'sesion_expirada' => 'Sesión Expirada',
     'aceptar' => 'Aceptar',
+
+    // Acerca del sistema / crédito del desarrollador
+    'acerca_del_sistema' => 'Acerca del sistema',
+    'version' => 'Versión :version',
+    'cerrar' => 'Cerrar',
+    'desarrollado_por' => 'Desarrollado por',
+    'derechos_reservados' => '© :year ATRIO. Todos los derechos reservados.',
 ];

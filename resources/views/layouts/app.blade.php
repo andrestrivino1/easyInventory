@@ -15,6 +15,7 @@
     <!-- Bootstrap 5 (CSS + Icons, vía CDN — usado por módulo Liquidación de Viajes) -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    @include('partials.brand-head')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
@@ -148,8 +149,14 @@
     <main class="content-area">
         @yield('content')
     </main>
+    @include('partials.about-modal')
     <footer class="main-footer">
-        <div><span class="text-muted">&copy; 2026 VIDRIOS J&P S.A.S.</span> <span class="ms-3 text-muted">v1.0.0</span>
+        <div class="d-flex align-items-center">
+            @include('partials.developer-credit')
+            <span class="text-muted">&copy; 2026 VIDRIOS J&P S.A.S.</span>
+            <a href="#about-system" class="ms-3 text-muted text-decoration-none" title="{{ __('common.acerca_del_sistema') }}"
+                data-bs-toggle="modal" data-bs-target="#about-system" data-about-link><i class="bi bi-info-circle"></i>
+                v{{ config('app.version') }}</a>
         </div>
     </footer>
     <script src="{{ asset('js/app.js') }}?v={{ file_exists(public_path('js/app.js')) ? filemtime(public_path('js/app.js')) : config('app.version', '1') }}"></script>
