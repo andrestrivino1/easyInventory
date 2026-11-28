@@ -62,6 +62,13 @@ class FuncionarioPermissionsTest extends TestCase
         ])->assertSessionHasNoErrors()->assertRedirect(route('imports.funcionario-index'));
         $this->assertSame('LOGISER 365', $import->fresh()->reception_yard);
 
+        // Ya confirmada por el admin: el funcionario y el admin la siguen pudiendo corregir; el proveedor no.
+        $import->update(['admin_confirmed_at' => now()]);
+        $editLink = 'href="' . route('imports.edit', $import->id) . '"';
+        $this->actingAs($funcionario)->get(route('imports.funcionario-index'))->assertOk()->assertSee($editLink, false);
+        $this->actingAs($this->admin())->get(route('imports.index'))->assertOk()->assertSee($editLink, false);
+        $this->actingAs($provider)->get(route('imports.provider-index'))->assertOk()->assertDontSee($editLink, false);
+
         // No puede asignar la importación a un usuario que no es proveedor.
         $this->actingAs($funcionario)->post(route('imports.store'), [
             'provider_id' => $funcionario->id, 'origin' => 'China', 'departure_date' => '2026-11-01',

@@ -59,7 +59,7 @@
                                 'fotos' => ['Fotos', $itr->evidencia_fotos_pdf],
                             ];
                         @endphp
-                        <tr class="{{ $itr->isOverdue() ? 'row-alert-red' : ($itr->isApproachingDueDate() ? 'row-alert-orange' : '') }}">
+                        <tr class="{{ $itr->isOverdue() ? 'row-alert-red' : ($itr->isReturnedOnTime() ? 'row-alert-green' : ($itr->isApproachingDueDate() ? 'row-alert-orange' : '')) }}">
                             <td class="ei-nowrap">
                                 <div class="ei-cell-main">{{ $itr->do_code }}</div>
                                 <div class="ei-cell-sub">BL {{ $itr->bl_number ?? '—' }}</div>
@@ -67,7 +67,11 @@
                             <td class="ei-nowrap">{{ $itr->fecha_llegada->format('d/m/Y') }}</td>
                             <td class="ei-nowrap">
                                 <div>{{ $itr->fecha_vencimiento->format('d/m/Y') }}</div>
-                                @if($itr->isOverdue())
+                                @if($itr->isReturnedOnTime())
+                                    <span class="ei-badge ei-badge-success"><i class="bi bi-check-circle"></i> Devuelto a tiempo</span>
+                                @elseif($itr->isReturned() && $itr->isOverdue())
+                                    <span class="ei-badge ei-badge-danger">Devuelto con {{ $itr->daysReturnedLate() }} {{ $itr->daysReturnedLate() === 1 ? 'día' : 'días' }} de mora</span>
+                                @elseif($itr->isOverdue())
                                     <span class="ei-badge ei-badge-danger">Vencido</span>
                                 @elseif($itr->isApproachingDueDate())
                                     <span class="ei-badge ei-badge-warning">Por vencer</span>

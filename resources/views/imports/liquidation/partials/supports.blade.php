@@ -2,11 +2,16 @@
     Soportes de pago de una liquidación (spec 009, ajustes del 28-nov).
     Se usa en la liquidación (admin) y en Soportes de pago (asistente contable).
     $liquidation debe estar guardada (las crea ImportLiquidationSync).
+    En la liquidación ($listOnly = true) solo se listan los soportes ya subidos de TODA
+    la importación (todas sus liquidaciones); se suben desde el módulo Soportes de pago.
 --}}
 @php
     $role = Auth::user()->rol;
-    $canUpload = in_array($role, \App\Models\ImportLiquidationAttachment::UPLOAD_ROLES, true) && $liquidation->exists;
-    $byConcept = $liquidation->exists ? $liquidation->attachments->groupBy('concept') : collect();
+    $listOnly = $listOnly ?? false;
+    $canUpload = !$listOnly && in_array($role, \App\Models\ImportLiquidationAttachment::UPLOAD_ROLES, true) && $liquidation->exists;
+    $sources = $listOnly && isset($import) ? $import->liquidations : collect($liquidation->exists ? [$liquidation] : []);
+    $multiple = $sources->count() > 1;
+    $byConcept = $sources->flatMap(fn ($l) => $l->attachments->each(fn ($a) => $a->setRelation('liquidation', $l)))->groupBy('concept');
     $size = fn ($b) => $b >= 1048576 ? number_format($b / 1048576, 1, ',', '.') . ' MB' : max(1, round($b / 1024)) . ' KB';
 @endphp
 
@@ -39,7 +44,7 @@
     @endif
 
     @if($byConcept->isEmpty())
-        <p class="ei-cell-sub" style="margin:0;">Aún no hay soportes de pago.</p>
+        <p class="ei-cell-sub" style="margin:0;">Aún no hay soportes de pago.@if($listOnly) Se suben desde el módulo <a href="{{ route('payment-supports.index') }}">Soportes de pago</a>.@endif</p>
     @else
         <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px;">
             @foreach(\App\Models\ImportLiquidationAttachment::CONCEPTS as $key => $label)
@@ -50,6 +55,7 @@
                         <div style="display:flex; align-items:center; gap:8px; font-size:13px; padding:4px 0; border-top:1px dashed #eef0f3;">
                             <i class="bi bi-{{ $file->isPdf() ? 'file-earmark-pdf' : 'file-earmark-image' }}" style="color:var(--ei-text-soft);"></i>
                             <a href="{{ route('payment-supports.download', $file) }}" target="_blank" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ $file->original_name }}">{{ $file->original_name }}</a>
+                            @if($multiple)<span class="ei-badge ei-badge-neutral" style="white-space:nowrap;">Liq. {{ $file->liquidation->number ?: 1 }}</span>@endif
                             <span class="ei-cell-sub" style="white-space:nowrap;">{{ $size($file->size) }}</span>
                             <a href="{{ route('payment-supports.download', [$file, 'descargar' => 1]) }}" class="ei-icon-btn" title="Descargar"><i class="bi bi-download"></i></a>
                             @if($role === 'admin' || ($canUpload && $file->uploaded_by_user_id === Auth::id()))

@@ -220,7 +220,11 @@ class ImportLiquidationSyncTest extends TestCase
 
         // El admin los ve en la liquidación y el PDF los une al final.
         $this->actingAs($this->admin)->get(route('import-liquidations.edit', [$import->id, 1]))->assertOk()
-            ->assertSee('declaracion.pdf')->assertSee('PDF con soportes');
+            ->assertSee('declaracion.pdf')->assertSee('PDF con soportes')
+            ->assertDontSee(route('payment-supports.store', $liquidation), false); // en la liquidación solo se listan
+        $this->assertNotSame(200, $this->actingAs($paola)->get(route('import-liquidations.edit', [$import->id, 1]))->status(), 'Paola no entra a la liquidación');
+        $this->actingAs($paola)->get(route('payment-supports.show', $liquidation))->assertOk()
+            ->assertDontSee(route('import-liquidations.edit', [$import->id, 1]));
         $plain = $this->actingAs($this->admin)->get(route('import-liquidations.pdf', [$import->id, 1]))->assertOk()->getContent();
         $merged = $this->actingAs($this->admin)->get(route('import-liquidations.pdf', [$import->id, 1, 'soportes' => 1]))->assertOk();
         $this->assertStringStartsWith('%PDF', $merged->getContent());

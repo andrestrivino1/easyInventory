@@ -89,7 +89,8 @@
                         ->first(fn ($n) => \App\Models\ImportLiquidation::statusFor($import, $n) !== 'liquidada') ?? 1;
                     $daysLeft = $arrivalDate ? now()->startOfDay()->diffInDays($arrivalDate->copy()->startOfDay(), false) : null;
                     $canNationalize = $isAdmin && $import->status === 'completed' && $progress >= 100 && !$import->nationalized;
-                    $canEdit = !$isAdminConfirmed && ($isAdmin || $isImporter || $isFuncionario);
+                    // Admin y funcionario pueden corregir siempre; el proveedor solo antes de la confirmación del admin.
+                    $canEdit = $isAdmin || $isFuncionario || ($isImporter && !$isAdminConfirmed);
                     $arrivalPending = !$import->nationalized && $import->status !== 'recibido';
                     $deliveryPending = !$import->nationalized && $import->status === 'recibido' && !$import->delivered_to_transport_at;
 

@@ -270,6 +270,8 @@ body {
 .content-area tr.row-alert-orange > td:first-child { box-shadow: inset 4px 0 0 #f59e0b; }
 .content-area tr.row-alert-red > td { background: #fdecec !important; }
 .content-area tr.row-alert-red > td:first-child { box-shadow: inset 4px 0 0 #dc2626; }
+.content-area tr.row-alert-green > td { background: #ecfdf3 !important; }
+.content-area tr.row-alert-green > td:first-child { box-shadow: inset 4px 0 0 #16a34a; }
 
 /* =========================================================
    Stock (vista con secciones que se recargan por AJAX)

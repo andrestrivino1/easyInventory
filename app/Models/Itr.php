@@ -41,10 +41,33 @@ class Itr extends Model
         return $this->hasMany(ItrDateHistory::class)->orderByDesc('created_at');
     }
 
+    /** Contenedor ya devuelto: deja de contar el vencimiento. */
+    public function isReturned(): bool
+    {
+        return $this->fecha_devolucion_contenedor !== null;
+    }
+
+    /** Devuelto en o antes de la fecha de vencimiento. */
+    public function isReturnedOnTime(): bool
+    {
+        return $this->isReturned() && $this->fecha_vencimiento
+            && $this->fecha_devolucion_contenedor->startOfDay()->lte($this->fecha_vencimiento->copy()->startOfDay());
+    }
+
+    /** Días de mora con que se devolvió (0 si fue a tiempo). */
+    public function daysReturnedLate(): int
+    {
+        if (! $this->isReturned() || ! $this->fecha_vencimiento || $this->isReturnedOnTime()) {
+            return 0;
+        }
+
+        return (int) $this->fecha_vencimiento->copy()->startOfDay()->diffInDays($this->fecha_devolucion_contenedor->copy()->startOfDay());
+    }
+
     /** True si faltan 2 días o menos para la fecha de vencimiento */
     public function isApproachingDueDate(): bool
     {
-        if (!$this->fecha_vencimiento) {
+        if (!$this->fecha_vencimiento || $this->isReturned()) {
             return false;
         }
         $vencimiento = $this->fecha_vencimiento->startOfDay();
@@ -53,9 +76,13 @@ class Itr extends Model
         return $daysLeft >= 0 && $daysLeft <= 2;
     }
 
-    /** True si la fecha de vencimiento ya pasó */
+    /** Vencido: sin devolver y ya pasó la fecha, o devuelto después de la fecha. */
     public function isOverdue(): bool
     {
+        if ($this->isReturned()) {
+            return $this->daysReturnedLate() > 0;
+        }
+
         return $this->fecha_vencimiento && $this->fecha_vencimiento->isPast();
     }
 }

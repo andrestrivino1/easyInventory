@@ -215,7 +215,7 @@
         </form>
     @endunless
 
-    @include('imports.liquidation.partials.supports', ['liquidation' => $liquidation, 'import' => $import])
+    @include('imports.liquidation.partials.supports', ['liquidation' => $liquidation, 'import' => $import, 'listOnly' => true])
 </div>
 
 <script>
