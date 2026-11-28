@@ -1,22 +1,21 @@
 # Despliegue automático de easyInventory en el hosting cPanel de GoDaddy.
 #
-# 1. Sube por FTP solo los archivos nuevos o modificados (como en serviglass-girardot).
-# 2. Entra por SSH a instalar dependencias de Composer, migrar y limpiar cachés.
+# Sube los archivos con rsync por SSH (el FTP de GoDaddy cortó la conexión a mitad
+# del primer despliegue) y luego, también por SSH, instala dependencias, migra y
+# limpia cachés con la app en modo mantenimiento.
 #
 # Ruta en el servidor: /home/yo63sgm5pah9/public_html/vidriosjyp.com.co/inventory
 # (la raíz de Laravel; el .htaccess de esa carpeta reescribe hacia public/).
 #
 # Secretos requeridos en GitHub → Settings → Secrets and variables → Actions:
-#   FTP_SERVER        50.63.2.110 (o ftp.vidriosjyp.com.co)
-#   FTP_USERNAME      cuenta FTP cuya raíz sea la carpeta inventory (cPanel → Cuentas de FTP)
-#   FTP_PASSWORD      contraseña de esa cuenta FTP
 #   SSH_HOST          50.63.2.110
 #   SSH_USERNAME      yo63sgm5pah9
-#   SSH_PRIVATE_KEY   contenido completo de la llave privada de despliegue (autorizada en cPanel → Acceso SSH)
+#   SSH_PRIVATE_KEY   llave privada de despliegue (autorizada en cPanel → Acceso SSH)
+# (FTP_SERVER / FTP_USERNAME / FTP_PASSWORD ya no se usan.)
 #
 # Nunca se suben: .env, vendor/ (lo instala Composer en el servidor), storage/ (archivos
 # subidos, logs y sesiones de producción), tests, specs ni la configuración local.
-# Si el servidor no acepta FTPS, cambie `protocol` a "ftp".
+# No se usa --delete: los archivos borrados del repositorio no se eliminan del servidor.
 
 name: Desplegar en GoDaddy
 
@@ -40,7 +39,7 @@ env:
 
 jobs:
   desplegar:
-    name: Subir por FTP y actualizar por SSH
+    name: Subir por rsync y actualizar por SSH
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -49,62 +48,48 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Revisar sintaxis PHP
-        run: find app config database routes -name "*.php" -print0 | xargs -0 -n1 php -l > /dev/null
+        run: find app config database routes public -name "*.php" -print0 | xargs -0 -n1 php -l > /dev/null
 
-      - name: Subir por FTP (solo archivos nuevos o modificados)
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./
-          server-dir: ./
-          state-name: .ftp-deploy-sync-state.json
-          log-level: standard
-          exclude: |
-            **/.git*
-            **/.git*/**
-            .github/**
-            .env
-            .env.*
-            !.env.example
-            vendor/**
-            node_modules/**
-            storage/**
-            tests/**
-            specs/**
-            .specify/**
-            .claude/**
-            .cpanel.yml
-            phpunit.xml
-            **/*.md
+      - name: Preparar la llave SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
 
-      - name: Composer, migraciones y cachés por SSH
-        uses: appleboy/ssh-action@v1.2.0
-        env:
-          DEPLOY_PATH: ${{ env.DEPLOY_PATH }}
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USERNAME }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: 22
-          envs: DEPLOY_PATH
-          script_stop: true
-          script: |
-            set -e
-            cd "$DEPLOY_PATH"
+      - name: Modo mantenimiento
+        run: ssh -i ~/.ssh/deploy_key "${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}" "cd $DEPLOY_PATH && /usr/local/bin/php artisan down --retry=30 || true"
+
+      - name: Subir archivos (rsync por SSH, solo lo que cambió)
+        run: |
+          rsync -az --checksum --itemize-changes \
+            -e "ssh -i ~/.ssh/deploy_key" \
+            --exclude='.git/' --exclude='.github/' --exclude='.gitignore' --exclude='.gitattributes' \
+            --exclude='.env' --exclude='vendor/' --exclude='node_modules/' --exclude='storage/' \
+            --exclude='tests/' --exclude='specs/' --exclude='.specify/' --exclude='.claude/' \
+            --exclude='.cpanel.yml' --exclude='phpunit.xml' \
+            ./ "${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}:$DEPLOY_PATH/"
+
+      - name: Composer, migraciones y cachés
+        run: |
+          ssh -i ~/.ssh/deploy_key "${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}" "set -e
+            cd $DEPLOY_PATH
             PHP=/usr/local/bin/php
-            # Modo mantenimiento mientras se migra; se levanta aunque algo falle.
-            $PHP artisan down --retry=30 || true
-            trap '$PHP artisan up' EXIT
             # --ignore-platform-req=php+: iio/libmergepdf declara php ^7.1 aunque funciona en 8.3.
             /usr/local/bin/composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --ignore-platform-req=php+
-            $PHP artisan config:clear
-            $PHP artisan migrate --force
-            $PHP artisan view:clear
-            $PHP artisan route:clear
-            $PHP artisan cache:clear || true
-            $PHP artisan --version
-            echo "Despliegue completado en $DEPLOY_PATH"
+            \$PHP artisan config:clear
+            \$PHP artisan migrate --force
+            \$PHP artisan view:clear
+            \$PHP artisan route:clear
+            \$PHP artisan cache:clear || true
+            \$PHP artisan --version"
+
+      - name: Salir de mantenimiento (siempre, aunque algo falle)
+        if: always()
+        run: ssh -i ~/.ssh/deploy_key "${{ secrets.SSH_USERNAME }}@${{ secrets.SSH_HOST }}" "cd $DEPLOY_PATH && /usr/local/bin/php artisan up || true"
+
+      - name: Comprobar que el sitio responde
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 https://vidriosjyp.com.co/inventory/login)
+          echo "login -> $code"
+          test "$code" = "200"

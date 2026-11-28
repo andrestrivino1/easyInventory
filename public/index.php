@@ -10,7 +10,7 @@ define('LARAVEL_START', microtime(true));
 | producción. En local (XAMPP / artisan serve) y en el subdominio NO se aplica.
 */
 $__host = $_SERVER['HTTP_HOST'] ?? '';
-if ($__host === 'vidriosjyp.com' || $__host === 'www.vidriosjyp.com') {
+if (in_array($__host, ['vidriosjyp.com.co', 'www.vidriosjyp.com.co', 'vidriosjyp.com', 'www.vidriosjyp.com'], true)) {
     $_SERVER['SCRIPT_NAME'] = '/inventory/index.php';
     $_SERVER['PHP_SELF']    = '/inventory/index.php';
 }
