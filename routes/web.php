@@ -74,7 +74,19 @@ Route::middleware(['auth'])->group(function () {
     Route::put('imports/{id}/liquidacion/{number?}', [$liquidation, 'update'])->where('number', '[1-9]')->name('import-liquidations.update');
 });
 
-// CORREO: buzón compartido de GoDaddy por IMAP/SMTP (spec 010; solo admin)
+// CORREO → BUZONES: registro y asignación de buzones (spec 011; solo admin)
+Route::middleware(['auth'])->prefix('correo/buzones')->name('mailboxes.')->group(function () {
+    $boxes = \App\Http\Controllers\MailboxAdminController::class;
+    Route::get('/', [$boxes, 'index'])->name('index');
+    Route::get('nuevo', [$boxes, 'create'])->name('create');
+    Route::post('/', [$boxes, 'store'])->name('store');
+    Route::get('{mailbox}/editar', [$boxes, 'edit'])->name('edit');
+    Route::put('{mailbox}', [$boxes, 'update'])->name('update');
+    Route::delete('{mailbox}', [$boxes, 'destroy'])->name('destroy');
+    Route::post('{mailbox}/probar', [$boxes, 'test'])->name('test');
+});
+
+// CORREO: buzones de GoDaddy por IMAP/SMTP (specs 010 y 011; admin y funcionario con buzones)
 Route::middleware(['auth'])->prefix('correo')->name('mail.')->group(function () {
     $mail = \App\Http\Controllers\MailController::class;
     Route::get('/', [$mail, 'index'])->name('index');

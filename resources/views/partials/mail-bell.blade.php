@@ -2,7 +2,7 @@
     Campana de correo (spec 010, US6): número de no leídos de Recibidos y, al
     pulsarla, un panel con los últimos. Se pide aparte para no frenar la página.
 --}}
-@if(Auth::check() && Auth::user()->rol === 'admin')
+@if(Auth::check() && \App\Models\Mailbox::query()->visibleTo(Auth::user())->exists())
     <style>
         .mail-bell-wrap { position: relative; }
         .mail-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px;
@@ -28,6 +28,7 @@
         .mail-bell-from { font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .mail-bell-when { font-size: 12px; color: var(--ei-text-soft); white-space: nowrap; }
         .mail-bell-subject { font-size: 13px; color: var(--ei-text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .mail-bell-mailbox { font-size: 11px; color: var(--ei-primary); margin-top: 2px; }
         .mail-bell-empty { padding: 26px 16px; text-align: center; color: var(--ei-text-soft); font-size: 14px; }
         .mail-bell-empty i { display: block; font-size: 28px; margin-bottom: 6px; opacity: .5; }
         .mail-bell-foot { display: block; text-align: center; padding: 10px; font-size: 13px; font-weight: 600; text-decoration: none; }
@@ -95,6 +96,7 @@
                 line.appendChild(el('span', 'mail-bell-when', m.when));
                 text.appendChild(line);
                 text.appendChild(el('div', 'mail-bell-subject', m.subject));
+                if (m.mailbox) text.appendChild(el('div', 'mail-bell-mailbox', m.mailbox));
                 a.appendChild(text);
                 list.appendChild(a);
             });

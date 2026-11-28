@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class EmailLog extends Model
 {
     protected $fillable = [
-        'user_id', 'to', 'cc', 'subject', 'attachments', 'in_reply_to', 'context', 'status', 'error',
+        'user_id', 'mailbox_id', 'to', 'cc', 'subject', 'attachments', 'in_reply_to', 'context', 'status', 'error',
     ];
 
     protected $casts = [

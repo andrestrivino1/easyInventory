@@ -15,8 +15,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register()
     {
-        // Buzón del módulo Correo (spec 010). Una conexión por petición.
-        $this->app->scoped(\App\Services\Mail\Mailbox::class, fn () => new \App\Services\Mail\ImapMailbox(config('mailbox')));
+        // Conexiones a los buzones del módulo Correo (specs 010 y 011). Una por buzón y petición.
+        $this->app->scoped(\App\Services\Mail\MailboxManager::class);
     }
 
     /**

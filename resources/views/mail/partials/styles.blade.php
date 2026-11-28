@@ -7,6 +7,11 @@
         box-shadow: 0 1px 2px rgba(0,0,0,.12); cursor: pointer; transition: box-shadow .15s; }
     .mc-compose-btn:hover { box-shadow: 0 2px 6px rgba(0,0,0,.2); }
     .mc-compose-btn i { font-size: 18px; color: var(--ei-primary); }
+    .mc-accounts { display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid var(--ei-border); padding-bottom: 8px; margin-right: 8px; }
+    .mc-accounts a { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 18px; color: var(--ei-text-soft); text-decoration: none; font-size: 13px; }
+    .mc-accounts a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mc-accounts a:hover { background: var(--ei-neutral-soft); }
+    .mc-accounts a.active { background: var(--ei-neutral-soft); color: var(--ei-text); font-weight: 700; }
     .mc-folders a { display: flex; align-items: center; gap: 14px; padding: 6px 12px 6px 22px; border-radius: 0 18px 18px 0; margin-right: 8px;
         color: var(--ei-text); text-decoration: none; font-size: 14px; }
     .mc-folders a:hover { background: var(--ei-neutral-soft); }

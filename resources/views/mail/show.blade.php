@@ -2,17 +2,18 @@
 
 @section('mail')
 @php
-    $params = ['uid' => $message['uid'], 'folder' => $folder];
+    $params = ['uid' => $message['uid'], 'folder' => $folder, 'buzon' => $mailAccount->id];
     $visible = collect($message['attachments'])->reject(fn ($a) => $a['inline'] && $a['content_id']);
     $size = fn ($b) => $b >= 1048576 ? number_format($b / 1048576, 1, ',', '.') . ' MB' : max(1, round($b / 1024)) . ' KB';
     $sender = $message['from_name'] ?: $message['from_email'];
-    $backUrl = route('mail.index', ['folder' => $folder]);
+    $backUrl = route('mail.index', ['folder' => $folder, 'buzon' => $mailAccount->id]);
     $flagged = !empty($message['flagged']);
 @endphp
 
 <form method="POST" action="{{ route('mail.bulk') }}" id="mc-read-actions">
     @csrf
     <input type="hidden" name="folder" value="{{ $folder }}">
+    <input type="hidden" name="buzon" value="{{ $mailAccount->id }}">
     <input type="hidden" name="uids[]" value="{{ $message['uid'] }}">
     <input type="hidden" name="back" value="{{ $backUrl }}">
     <div class="mc-toolbar">

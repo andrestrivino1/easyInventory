@@ -16,11 +16,20 @@
         <form method="POST" action="{{ route('mail.send') }}" enctype="multipart/form-data" id="mc-form">
             @csrf
             <input type="hidden" name="body_html" id="mc-body-html">
+            @if(isset($mailAccount) && $mailAccount)
+                <input type="hidden" name="buzon" value="{{ $mailAccount->id }}">
+            @endif
             <input type="hidden" name="in_reply_to" id="mc-in-reply-to">
             <input type="hidden" name="attach" id="mc-attach">
             <input type="hidden" name="forward_folder" id="mc-forward-folder">
             <input type="hidden" name="forward_uid" id="mc-forward-uid">
 
+            @if(isset($mailAccount) && $mailAccount)
+                <div class="mc-field" title="Para enviar desde otro buzón, elíjalo en el menú lateral">
+                    <label>De</label>
+                    <span style="font-size:14px; padding:9px 0;">{{ $mailAccount->label }}</span>
+                </div>
+            @endif
             <div class="mc-field">
                 <label for="mc-to">Para</label>
                 <input type="text" name="to" id="mc-to" autocomplete="email" required placeholder="correo@ejemplo.com">

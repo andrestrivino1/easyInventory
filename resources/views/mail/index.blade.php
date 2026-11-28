@@ -1,7 +1,17 @@
 @extends('mail.layout')
 
 @section('mail')
-@if(!$configured)
+@if(!$hasMailbox)
+    <div class="mc-empty">
+        <i class="bi bi-inboxes"></i>
+        No tiene buzones de correo asignados.
+        @if(Auth::user()->rol === 'admin')
+            <div style="margin-top:12px;"><a href="{{ route('mailboxes.index') }}" class="ei-btn ei-btn-primary"><i class="bi bi-plus-lg"></i> Registrar buzones</a></div>
+        @else
+            <div style="margin-top:6px; font-size:13px;">Pida al administrador que le asigne uno.</div>
+        @endif
+    </div>
+@elseif(!$configured)
     <div style="padding:24px;">
         <h2 class="ei-card-title" style="margin-top:0;">El correo no está configurado</h2>
         <p style="font-size:13px; margin-bottom:8px;">Para leer la bandeja, agregue en el <code>.env</code> del servidor los datos IMAP del buzón:</p>
@@ -18,17 +28,19 @@ IMAP_SENT_FOLDER=Sent</pre>
         $from = $messages && $messages->total() ? ($messages->currentPage() - 1) * $messages->perPage() + 1 : 0;
         $to = $messages ? $from + count($messages->items()) - 1 : 0;
         $here = request()->fullUrl();
+        $mbq = $mailAccount ? ['buzon' => $mailAccount->id] : [];
     @endphp
 
     <form method="POST" action="{{ route('mail.bulk') }}" id="mc-bulk">
         @csrf
         <input type="hidden" name="folder" value="{{ $folder }}">
+        <input type="hidden" name="buzon" value="{{ $mailAccount->id }}">
         <input type="hidden" name="action" id="mc-bulk-action">
         <input type="hidden" name="back" value="{{ $here }}">
 
         <div class="mc-toolbar" id="mc-toolbar">
             <span class="mc-icon-btn" title="Seleccionar todo"><input type="checkbox" id="mc-select-all" aria-label="Seleccionar todo"></span>
-            <a href="{{ route('mail.refresh', array_filter(['folder' => $folder, 'q' => $search])) }}" class="mc-icon-btn" title="Actualizar"><i class="bi bi-arrow-clockwise"></i></a>
+            <a href="{{ route('mail.refresh', array_filter(['folder' => $folder, 'q' => $search]) + $mbq) }}" class="mc-icon-btn" title="Actualizar"><i class="bi bi-arrow-clockwise"></i></a>
             @if(!empty($special['archive']) && $folder !== $special['archive'])
                 <button type="button" class="mc-icon-btn mc-selection-only" data-bulk="archive" title="Archivar"><i class="bi bi-archive"></i></button>
             @endif
@@ -54,7 +66,7 @@ IMAP_SENT_FOLDER=Sent</pre>
             <table class="mc-list">
                 <tbody>
                     @foreach($messages as $m)
-                        @php $url = route('mail.show', ['uid' => $m['uid'], 'folder' => $folder]); @endphp
+                        @php $url = route('mail.show', ['uid' => $m['uid'], 'folder' => $folder] + $mbq); @endphp
                         <tr class="{{ $m['seen'] ? 'is-read' : '' }}" data-href="{{ $url }}">
                             <td class="mc-check"><input type="checkbox" name="uids[]" value="{{ $m['uid'] }}" aria-label="Seleccionar"></td>
                             <td class="mc-star">
@@ -120,7 +132,7 @@ document.addEventListener('DOMContentLoaded', function () {
         fetch(@json(route('mail.bulk')), {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': form.querySelector('[name=_token]').value, 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: on ? 'star' : 'unstar', folder: form.querySelector('[name=folder]').value, uids: [btn.dataset.star] }),
+            body: JSON.stringify({ action: on ? 'star' : 'unstar', folder: form.querySelector('[name=folder]').value, buzon: form.querySelector('[name=buzon]').value, uids: [btn.dataset.star] }),
         }).then(r => { if (!r.ok) throw new Error(); }).catch(() => {
             btn.classList.toggle('on', !on);
             btn.querySelector('i').className = 'bi bi-star' + (!on ? '-fill' : '');

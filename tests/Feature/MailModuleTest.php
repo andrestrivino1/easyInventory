@@ -5,31 +5,40 @@ namespace Tests\Feature;
 use App\Models\EmailLog;
 use App\Models\ImportContainer;
 use App\Models\ImportContainerItem;
-use App\Services\Mail\Mailbox;
+use App\Models\Mailbox as MailboxAccount;
+use App\Services\Mail\MailboxManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Tests\Feature\Concerns\BuildsInventoryFixtures;
 use Tests\Feature\Fakes\FakeMailbox;
+use Tests\Feature\Fakes\FakeMailboxManager;
 use Tests\TestCase;
 
-/** Módulo Correo (spec 010) con un buzón simulado y el mailer "array". */
+/** Módulo Correo (specs 010 y 011) con buzones simulados y el mailer "array". */
 class MailModuleTest extends TestCase
 {
     use RefreshDatabase;
     use BuildsInventoryFixtures;
 
     private FakeMailbox $mailbox;
+    private FakeMailboxManager $manager;
+    private MailboxAccount $account;
     private $admin;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->mailbox = new FakeMailbox();
-        $this->app->instance(Mailbox::class, $this->mailbox);
-        config(['mail.default' => 'array', 'mail.from.address' => 'importaciones@jyp.test', 'mail.from.name' => 'Vidrios JYP']);
+        $this->manager = new FakeMailboxManager();
+        $this->app->instance(MailboxManager::class, $this->manager);
+        config(['mail.default' => 'array', 'mail.from.address' => 'sistema@jyp.test', 'mail.from.name' => 'Vidrios JYP', 'mailbox.host' => 'imap.test']);
         $this->admin = $this->admin();
+
+        // Buzón de la gerencia asignado al admin.
+        $this->account = MailboxAccount::create(['email' => 'importaciones@jyp.test', 'name' => 'Importaciones JYP', 'password' => 'secreto-buzon', 'active' => true]);
+        $this->account->users()->attach($this->admin->id);
+        $this->mailbox = $this->manager->box('importaciones@jyp.test');
     }
 
     /** @test */
@@ -42,10 +51,16 @@ class MailModuleTest extends TestCase
         $this->actingAs($this->admin)->get(route('mail.index', ['q' => 'proforma']))->assertOk()
             ->assertSee('Proforma VJP26-060')->assertDontSee('Llegada contenedor');
 
+        // Un funcionario sin buzones ve el aviso y no puede enviar.
         $funcionario = $this->admin('func@test.com');
         $funcionario->update(['rol' => 'funcionario']);
-        $this->actingAs($funcionario)->get(route('mail.index'))->assertForbidden();
+        $this->actingAs($funcionario)->get(route('mail.index'))->assertOk()->assertSee('No tiene buzones de correo asignados');
         $this->actingAs($funcionario)->post(route('mail.send'), ['to' => 'a@b.test', 'subject' => 'x'])->assertForbidden();
+
+        // Otros roles no entran.
+        $viewer = $this->admin('viewer@test.com');
+        $viewer->update(['rol' => 'clientes']);
+        $this->actingAs($viewer)->get(route('mail.index'))->assertForbidden();
     }
 
     /** @test */
@@ -96,7 +111,7 @@ class MailModuleTest extends TestCase
             'subject' => 'Cotización',
             'body' => 'Buenos días',
             'attachments' => [UploadedFile::fake()->create('lista.pdf', 30, 'application/pdf')],
-        ])->assertSessionHasNoErrors()->assertRedirect(route('mail.index'));
+        ])->assertSessionHasNoErrors()->assertRedirect(route('mail.index', ['buzon' => $this->account->id]));
 
         $sent = Mail::getSwiftMailer()->getTransport()->messages();
         $this->assertCount(1, $sent);
@@ -198,19 +213,95 @@ class MailModuleTest extends TestCase
     {
         $this->actingAs($this->admin)->getJson(route('mail.unread'))->assertOk()->assertJson(['configured' => true, 'count' => 1])
             ->assertJsonPath('items.0.subject', 'Proforma VJP26-060')->assertJsonPath('items.0.from', 'Rider Glass')
-            ->assertJsonPath('items.0.url', route('mail.show', ['uid' => 7, 'folder' => 'INBOX']));
+            ->assertJsonPath('items.0.url', route('mail.show', ['uid' => 7, 'folder' => 'INBOX', 'buzon' => $this->account->id]));
 
-        $this->mailbox->configured = false;
-        $this->actingAs($this->admin)->getJson(route('mail.unread'))->assertJson(['configured' => false]);
-        $this->mailbox->configured = true;
+        $other = $this->admin('sin-buzon@test.com');
+        $this->actingAs($other)->getJson(route('mail.unread'))->assertJson(['configured' => false]);
 
         $this->actingAs($this->admin)->get(route('mail.refresh', ['folder' => 'INBOX']))
             ->assertRedirect(route('mail.index', ['folder' => 'INBOX']));
         $this->assertSame(1, $this->mailbox->refreshed);
 
-        $funcionario = $this->admin('f2@test.com');
-        $funcionario->update(['rol' => 'funcionario']);
-        $this->actingAs($funcionario)->getJson(route('mail.unread'))->assertForbidden();
+        $viewer = $this->admin('f2@test.com');
+        $viewer->update(['rol' => 'clientes']);
+        $this->actingAs($viewer)->getJson(route('mail.unread'))->assertForbidden();
+    }
+
+    /** @test Spec 011: cada usuario ve solo sus buzones; "para todos" lo ven admin y funcionarios. */
+    public function users_only_see_their_mailboxes_and_send_from_the_active_one(): void
+    {
+        $gheidy = $this->admin('gheidy@test.com');
+        $gheidy->update(['rol' => 'funcionario']);
+        $this->account->users()->attach($gheidy->id); // importaciones@ compartido
+        $info = MailboxAccount::create(['email' => 'info@jyp.test', 'password' => 'x', 'for_everyone' => true, 'active' => true]);
+        $gerencia = MailboxAccount::create(['email' => 'gerencia@jyp.test', 'password' => 'x', 'active' => true]);
+        $gerencia->users()->attach($this->admin->id);
+        $this->manager->box('info@jyp.test')->messages = [];
+
+        // Gheidy: importaciones@ e info@, no gerencia@.
+        $this->actingAs($gheidy)->get(route('mail.index'))->assertOk()
+            ->assertSee('importaciones@jyp.test')->assertSee('info@jyp.test')->assertDontSee('gerencia@jyp.test');
+        $this->actingAs($gheidy)->get(route('mail.index', ['buzon' => $gerencia->id]))->assertForbidden();
+        $this->actingAs($gheidy)->post(route('mail.send'), ['buzon' => $gerencia->id, 'to' => 'a@b.test', 'subject' => 'x'])->assertForbidden();
+
+        // Envía como el buzón activo y la copia va a ese buzón.
+        $this->actingAs($gheidy)->post(route('mail.send'), [
+            'buzon' => $info->id, 'to' => 'cliente@vm.test', 'subject' => 'Desde info', 'body' => 'Hola',
+        ])->assertSessionHasNoErrors();
+        $sent = Mail::getSwiftMailer()->getTransport()->messages()->last();
+        $this->assertSame(['info@jyp.test'], array_keys($sent->getFrom()));
+        $this->assertCount(1, $this->manager->box('info@jyp.test')->appended);
+        $this->assertSame([], $this->mailbox->appended);
+        $this->assertSame($info->id, EmailLog::latest('id')->first()->mailbox_id);
+
+        // La campana suma los buzones visibles (1 sin leer en importaciones@, 0 en info@).
+        $this->actingAs($gheidy)->getJson(route('mail.unread'))->assertJson(['count' => 1])
+            ->assertJsonPath('items.0.mailbox', 'importaciones@jyp.test');
+
+        // Un buzón inactivo desaparece.
+        $info->update(['active' => false]);
+        $this->actingAs($gheidy)->get(route('mail.index'))->assertDontSee('info@jyp.test');
+    }
+
+    /** @test Spec 011: el admin registra buzones; la contraseña va cifrada y no se muestra. */
+    public function the_admin_registers_and_assigns_mailboxes(): void
+    {
+        $gheidy = $this->admin('gheidy@test.com');
+        $gheidy->update(['rol' => 'funcionario']);
+        $client = $this->admin('cliente@test.com');
+        $client->update(['rol' => 'clientes']);
+
+        $assignable = $this->actingAs($this->admin)->get(route('mailboxes.create'))->assertOk()->viewData('users')->pluck('id');
+        $this->assertTrue($assignable->contains($gheidy->id));
+        $this->assertFalse($assignable->contains($client->id), 'Solo admin y funcionarios');
+
+        $this->actingAs($this->admin)->post(route('mailboxes.store'), [
+            'email' => 'Asisadmonycontable@jyp.test', 'name' => 'Contabilidad', 'password' => 'clave-real-123',
+            'users' => [$gheidy->id], 'active' => 1,
+        ])->assertRedirect(route('mailboxes.index'));
+
+        $box = MailboxAccount::where('email', 'asisadmonycontable@jyp.test')->firstOrFail();
+        $this->assertSame('clave-real-123', $box->password);
+        $this->assertNotSame('clave-real-123', \Illuminate\Support\Facades\DB::table('mailboxes')->where('id', $box->id)->value('password'), 'Se guarda cifrada');
+        $this->assertSame([$gheidy->id], $box->users->pluck('id')->all());
+
+        // Editar sin contraseña conserva la anterior; no se muestra en pantalla.
+        $this->actingAs($this->admin)->get(route('mailboxes.edit', $box))->assertOk()->assertDontSee('clave-real-123');
+        $this->actingAs($this->admin)->put(route('mailboxes.update', $box), ['email' => $box->email, 'password' => '', 'for_everyone' => 1, 'active' => 1]);
+        $this->assertSame('clave-real-123', $box->fresh()->password);
+        $this->assertTrue($box->fresh()->for_everyone);
+
+        // No se asignan roles sin correo.
+        $this->actingAs($this->admin)->put(route('mailboxes.update', $box), ['email' => $box->email, 'users' => [$client->id], 'active' => 1])
+            ->assertSessionHasErrors('users.0');
+
+        // Probar y eliminar.
+        $this->actingAs($this->admin)->post(route('mailboxes.test', $box))->assertSessionHas('success');
+        $this->actingAs($this->admin)->delete(route('mailboxes.destroy', $box))->assertRedirect(route('mailboxes.index'));
+        $this->assertNull($box->fresh());
+
+        // Solo admin.
+        $this->actingAs($gheidy)->get(route('mailboxes.index'))->assertForbidden();
     }
 
     /** @test Firma con logo incrustado y HTML del editor saneado. */

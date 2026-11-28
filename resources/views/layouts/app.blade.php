@@ -86,8 +86,8 @@
             @if($user && in_array($user->rol, ['admin', 'import_viewer']))
                 <li><a class="nav-link {{ request()->routeIs('import-liquidations.*') ? 'active' : '' }}" href="{{ route('import-liquidations.index') }}"><i class="bi bi-calculator"></i> Liquidación importación</a></li>
             @endif
-            @if($user && $user->rol === 'admin')
-                <li><a class="nav-link {{ request()->routeIs('mail.*') ? 'active' : '' }}" href="{{ route('mail.index') }}"><i class="bi bi-envelope"></i> Correo</a></li>
+            @if($user && ($user->rol === 'admin' || \App\Models\Mailbox::query()->visibleTo($user)->exists()))
+                <li><a class="nav-link {{ request()->routeIs('mail.*', 'mailboxes.*') ? 'active' : '' }}" href="{{ route('mail.index') }}"><i class="bi bi-envelope"></i> Correo</a></li>
             @endif
             @if($user && in_array($user->rol, ['admin', 'funcionario']))
                 <li><a class="nav-link {{ request()->routeIs('itrs.*') ? 'active' : '' }}" href="{{ route('itrs.index') }}"><i class="bi bi-box-seam"></i> ITR (Desembalaje)</a></li>

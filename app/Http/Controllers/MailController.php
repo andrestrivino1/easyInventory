@@ -7,28 +7,72 @@ use App\Models\EmailLog;
 use App\Models\Import;
 use App\Services\ImportLiquidationCalculator;
 use App\Services\Mail\HtmlSanitizer;
+use App\Models\Mailbox as MailboxAccount;
 use App\Services\Mail\Mailbox;
 use App\Services\Mail\MailboxException;
+use App\Services\Mail\MailboxManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
 
-/** Módulo Correo: bandeja, lectura y envío con el buzón compartido de GoDaddy (spec 010). */
+/**
+ * Módulo Correo: bandeja, lectura y envío con los buzones de GoDaddy (specs 010 y 011).
+ * Cada usuario admin o funcionario trabaja con los buzones que tiene visibles; el
+ * activo llega en ?buzon= o se toma de la sesión.
+ */
 class MailController extends Controller
 {
-    private Mailbox $mailbox;
+    /** Conexión del buzón activo (null si el usuario no tiene buzones). */
+    private ?Mailbox $mailbox = null;
+    private ?MailboxAccount $account = null;
+    private MailboxManager $manager;
 
-    public function __construct(Mailbox $mailbox)
+    public function __construct(MailboxManager $manager)
     {
-        $this->mailbox = $mailbox;
+        $this->manager = $manager;
 
         $this->middleware(function ($request, $next) {
-            abort_unless(Auth::user()->rol === 'admin', 403);
+            abort_unless(in_array(Auth::user()->rol, MailboxAccount::ROLES, true), 403);
+
+            if (! $request->routeIs('mail.unread', 'mail.signature.logo')) {
+                $this->selectAccount($request);
+            }
 
             return $next($request);
         });
+    }
+
+    /** Buzón activo: el pedido (si es visible para el usuario), el de la sesión o el primero. */
+    private function selectAccount(Request $request): void
+    {
+        // El controlador puede reutilizarse entre peticiones: nada del buzón anterior debe quedar.
+        $this->account = null;
+        $this->mailbox = null;
+        $visible = MailboxAccount::visibleTo(Auth::user());
+        $requested = $request->input('buzon');
+
+        if ($requested !== null && $requested !== '') {
+            $account = $visible->firstWhere('id', (int) $requested);
+            abort_unless($account, 403, 'No tiene acceso a ese buzón.');
+        } else {
+            $account = $visible->firstWhere('id', (int) session('mail.buzon')) ?? $visible->first();
+        }
+
+        if ($account) {
+            session(['mail.buzon' => $account->id]);
+            $this->account = $account;
+            $this->mailbox = $this->manager->for($account);
+        }
+
+        view()->share('mailAccount', $account);
+        view()->share('mailAccounts', $visible);
+    }
+
+    private function requireAccount(): void
+    {
+        abort_unless($this->account, 403, 'No tiene buzones de correo asignados.');
     }
 
     public function index(Request $request)
@@ -41,11 +85,11 @@ class MailController extends Controller
 
         $unread = [];
 
-        if ($this->mailbox->isConfigured()) {
+        if ($this->mailbox && $this->mailbox->isConfigured()) {
             try {
                 $folders = $this->mailbox->folders();
                 $messages = $this->mailbox->messages($folder, (int) $request->query('page', 1), $search);
-                $messages->withPath(route('mail.index'))->appends(array_filter(['folder' => $folder, 'q' => $search]));
+                $messages->withPath(route('mail.index'))->appends(array_filter(['folder' => $folder, 'q' => $search, 'buzon' => $this->account->id]));
                 $unread = $this->mailbox->unreadByFolder();
             } catch (MailboxException $e) {
                 $error = $e->getMessage();
@@ -53,7 +97,8 @@ class MailController extends Controller
         }
 
         return view('mail.index', [
-            'configured' => $this->mailbox->isConfigured(),
+            'configured' => $this->mailbox && $this->mailbox->isConfigured(),
+            'hasMailbox' => (bool) $this->account,
             'folder' => $folder,
             'folders' => $folders,
             'unread' => $unread,
@@ -67,6 +112,7 @@ class MailController extends Controller
 
     public function show(Request $request, int $uid)
     {
+        $this->requireAccount();
         $folder = $this->folderParam($request);
 
         try {
@@ -108,6 +154,7 @@ class MailController extends Controller
      */
     public function body(Request $request, int $uid, HtmlSanitizer $sanitizer)
     {
+        $this->requireAccount();
         $folder = $this->folderParam($request);
         $images = $request->boolean('images');
 
@@ -144,6 +191,7 @@ class MailController extends Controller
 
     public function attachment(Request $request, int $uid, int $index)
     {
+        $this->requireAccount();
         $folder = $this->folderParam($request);
 
         try {
@@ -162,6 +210,7 @@ class MailController extends Controller
 
     public function compose(Request $request)
     {
+        $this->requireAccount();
         $mode = in_array($request->query('mode'), ['reply', 'reply_all', 'forward'], true) ? $request->query('mode') : 'new';
         $folder = $this->folderParam($request);
         $uid = (int) $request->query('uid');
@@ -186,7 +235,7 @@ class MailController extends Controller
 
         $signature = self::signatureHtml(Auth::user());
         [$folders, $unread] = [[], []];
-        if ($this->mailbox->isConfigured()) {
+        if ($this->mailbox && $this->mailbox->isConfigured()) {
             try {
                 $folders = $this->mailbox->folders();
                 $unread = $this->mailbox->unreadByFolder();
@@ -200,6 +249,7 @@ class MailController extends Controller
 
     public function send(Request $request)
     {
+        $this->requireAccount();
         $maxKb = (int) config('mailbox.max_attachments_kb');
         $data = $request->validate([
             'to' => 'required|string|max:2000',
@@ -253,8 +303,11 @@ class MailController extends Controller
         $logo = $user->email_signature_logo ? \Illuminate\Support\Facades\Storage::path($user->email_signature_logo) : null;
 
         $mail = new ComposedMail($data['subject'], $html, $files, $data['in_reply_to'] ?? null, $logo, $logo ? route('mail.signature.logo') : null);
+        // Solo se envía como el buzón activo, que ya se validó contra los visibles del usuario.
+        $mail->from($this->account->email, $this->account->name ?: config('mail.from.name'));
         $log = [
             'user_id' => Auth::id(),
+            'mailbox_id' => $this->account->id,
             'to' => implode(', ', $to),
             'cc' => $cc ? implode(', ', $cc) : null,
             'subject' => $data['subject'],
@@ -283,7 +336,7 @@ class MailController extends Controller
             }
         }
 
-        return redirect()->route('mail.index')
+        return redirect()->route('mail.index', ['buzon' => $this->account->id])
             ->with('success', 'Correo enviado a ' . implode(', ', $to) . '.')
             ->with('warning', $warning);
     }
@@ -291,10 +344,12 @@ class MailController extends Controller
     /** Prueba la conexión IMAP y SMTP (sin mostrar contraseñas). */
     public function test()
     {
+        $this->requireAccount();
         $imap = ['ok' => false, 'message' => ''];
         try {
             $this->mailbox->test();
-            $imap = ['ok' => true, 'message' => 'Conectado a ' . config('mailbox.host') . ' como ' . config('mailbox.username') . '.'];
+            $config = $this->account->connectionConfig();
+            $imap = ['ok' => true, 'message' => 'Conectado a ' . $config['host'] . ' como ' . $this->account->email . '.'];
         } catch (MailboxException $e) {
             $imap['message'] = $e->getMessage();
         }
@@ -312,14 +367,15 @@ class MailController extends Controller
         return view('mail.test', [
             'imap' => $imap,
             'smtp' => $smtp,
-            'from' => config('mail.from.address'),
-            'sentFolder' => config('mailbox.sent_folder'),
+            'from' => $this->account->email,
+            'sentFolder' => $this->account->connectionConfig()['sent_folder'],
         ]);
     }
 
     /** Acciones sobre uno o varios correos: leído/no leído, destacar, archivar, eliminar. */
     public function bulk(Request $request)
     {
+        $this->requireAccount();
         $data = $request->validate([
             'action' => 'required|in:read,unread,star,unstar,archive,delete,move',
             'folder' => 'required|string|max:255',
@@ -379,29 +435,48 @@ class MailController extends Controller
     /** No leídos de Recibidos para la campana (JSON, se consulta cada pocos minutos). */
     public function unread()
     {
-        if (! $this->mailbox->isConfigured()) {
+        $accounts = MailboxAccount::visibleTo(Auth::user());
+        if ($accounts->isEmpty()) {
             return response()->json(['configured' => false, 'count' => 0]);
         }
 
-        try {
-            $count = $this->mailbox->unreadCount();
-            // Los últimos no leídos para el panel de la campana.
-            $items = collect($count ? $this->mailbox->latestUnread(5) : [])->map(fn ($m) => [
-                'from' => $m['from_name'] ?: $m['from_email'],
-                'subject' => $m['subject'],
-                'when' => $m['date'] ? ($m['date']->isToday() ? $m['date']->format('H:i') : $m['date']->translatedFormat('j M')) : '',
-                'url' => route('mail.show', ['uid' => $m['uid'], 'folder' => 'INBOX']),
-            ])->values();
+        // Suma de los no leídos de todos los buzones del usuario; un buzón que falle no tumba a los demás.
+        $count = 0;
+        $items = collect();
+        $failed = 0;
+        foreach ($accounts as $account) {
+            $box = $this->manager->for($account);
+            try {
+                $n = $box->unreadCount();
+                $count += $n;
+                foreach ($n ? $box->latestUnread(5) : [] as $m) {
+                    $items->push($m + ['account' => $account]);
+                }
+            } catch (MailboxException $e) {
+                $failed++;
+            }
+        }
 
-            return response()->json(['configured' => true, 'count' => $count, 'items' => $items]);
-        } catch (MailboxException $e) {
+        if ($failed === $accounts->count()) {
             return response()->json(['configured' => true, 'count' => null, 'error' => true]);
         }
+
+        $several = $accounts->count() > 1;
+        $items = $items->sortByDesc(fn ($m) => $m['date'] ? $m['date']->timestamp : 0)->take(6)->map(fn ($m) => [
+            'from' => $m['from_name'] ?: $m['from_email'],
+            'subject' => $m['subject'],
+            'mailbox' => $several ? $m['account']->email : null,
+            'when' => $m['date'] ? ($m['date']->isToday() ? $m['date']->format('H:i') : $m['date']->translatedFormat('j M')) : '',
+            'url' => route('mail.show', ['uid' => $m['uid'], 'folder' => 'INBOX', 'buzon' => $m['account']->id]),
+        ])->values();
+
+        return response()->json(['configured' => true, 'count' => $count, 'items' => $items]);
     }
 
     /** Botón Actualizar: olvida la caché y vuelve a pedir la carpeta al servidor. */
     public function refresh(Request $request)
     {
+        $this->requireAccount();
         $this->mailbox->refresh();
 
         return redirect()->route('mail.index', array_filter([
@@ -440,7 +515,7 @@ class MailController extends Controller
         $user = Auth::user();
 
         [$folders, $unread] = [[], []];
-        if ($this->mailbox->isConfigured()) {
+        if ($this->mailbox && $this->mailbox->isConfigured()) {
             try {
                 $folders = $this->mailbox->folders();
                 $unread = $this->mailbox->unreadByFolder();
@@ -526,7 +601,8 @@ class MailController extends Controller
     {
         $sender = trim(($original['from_name'] ? $original['from_name'] . ' ' : '') . '<' . $original['from_email'] . '>');
         $date = $original['date'] ? $original['date']->format('d/m/Y H:i') : '';
-        $own = mb_strtolower((string) config('mail.from.address'));
+        // La dirección propia es la del buzón activo: no se responde a uno mismo.
+        $own = mb_strtolower((string) ($this->account->email ?? config('mail.from.address')));
         $replyTo = $original['reply_to'] ? $original['reply_to'] : [$sender];
 
         if ($mode === 'forward') {
