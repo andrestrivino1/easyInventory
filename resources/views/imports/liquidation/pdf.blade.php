@@ -27,7 +27,13 @@
 
 <table>
     <tr>
-        <td rowspan="2" style="width:28%;"><strong style="font-size:13px;">VIDRIOS JYP SAS</strong><br>NIT 901.701.161-4</td>
+        <td rowspan="2" style="width:28%; text-align:center; vertical-align:middle;">
+            @if(is_file(public_path('logo-pdf.jpg')))
+                <img src="data:image/jpeg;base64,{{ base64_encode(file_get_contents(public_path('logo-pdf.jpg'))) }}" alt="VIDRIOS J&P S.A.S." style="width:190px;">
+            @else
+                <strong style="font-size:13px;">VIDRIOS JYP SAS</strong><br>NIT 901.701.161-4
+            @endif
+        </td>
         <th colspan="4" style="text-align:center; font-size:12px;">FORMATO LIQUIDACION IMPORTACION<br><span style="font-size:10px;">{{ mb_strtoupper($liquidation->title) }}</span></th>
     </tr>
     <tr>

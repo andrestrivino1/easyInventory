@@ -51,7 +51,7 @@
 
         <table>
             <tr>
-                <td rowspan="2" style="width:30%;"><strong>VIDRIOS JYP SAS</strong><br>NIT 901.701.161-4</td>
+                <td rowspan="2" style="width:30%; text-align:center; vertical-align:middle;"><img src="{{ asset('logo.png') }}" alt="VIDRIOS J&P S.A.S. · NIT 901.701.161-4" style="max-width:100%; max-height:80px;"></td>
                 <th colspan="4" style="text-align:center;">FORMATO LIQUIDACION IMPORTACION · {{ mb_strtoupper(\App\Models\ImportLiquidation::titleFor($number)) }}</th>
             </tr>
             <tr>
