@@ -56,26 +56,44 @@ class ImapMailbox implements Mailbox
 
             $perPage = (int) $this->config['per_page'];
             $page = max(1, $page);
-            $pageUids = $uids->forPage($page, $perPage)->values()->all();
-            $items = [];
-
-            if ($pageUids) {
-                $client = $this->client();
-                $client->openFolder($box->path);
-                $connection = $client->getConnection();
-                $flags = $connection->flags($pageUids, IMAP::ST_UID)->validatedData();
-                $headers = $connection->headers($pageUids, 'RFC822', IMAP::ST_UID)->validatedData();
-
-                foreach ($pageUids as $uid) {
-                    if (! isset($headers[$uid])) {
-                        continue;
-                    }
-                    $items[] = $this->headerSummary($uid, new Header($headers[$uid], $client->getConfig()), $flags[$uid] ?? []);
-                }
-            }
+            $items = $this->summaries($box, $uids->forPage($page, $perPage)->values()->all());
 
             return new LengthAwarePaginator($items, $uids->count(), $perPage, $page);
         });
+    }
+
+    public function latestUnread(int $limit = 5): array
+    {
+        return Cache::remember($this->cacheKey('latest_unread'), 60, fn () => $this->attempt(function () use ($limit) {
+            $box = $this->folder('INBOX');
+            $uids = $box->messages()->whereUnseen()->search()
+                ->map(fn ($uid) => (int) $uid)->sortDesc()->take($limit)->values()->all();
+
+            return $this->summaries($box, $uids);
+        }));
+    }
+
+    /** Resúmenes de varios correos con dos órdenes IMAP (marcas y encabezados). */
+    private function summaries(Folder $box, array $uids): array
+    {
+        if (! $uids) {
+            return [];
+        }
+
+        $client = $this->client();
+        $client->openFolder($box->path);
+        $connection = $client->getConnection();
+        $flags = $connection->flags($uids, IMAP::ST_UID)->validatedData();
+        $headers = $connection->headers($uids, 'RFC822', IMAP::ST_UID)->validatedData();
+        $items = [];
+
+        foreach ($uids as $uid) {
+            if (isset($headers[$uid])) {
+                $items[] = $this->headerSummary($uid, new Header($headers[$uid], $client->getConfig()), $flags[$uid] ?? []);
+            }
+        }
+
+        return $items;
     }
 
     public function message(string $folder, int $uid): array
@@ -99,6 +117,7 @@ class ImapMailbox implements Mailbox
             $message->setFlag('Seen');
             Cache::forget($this->cacheKey('unread')); // la campana baja al abrirlo
             Cache::forget($this->cacheKey('unread_by_folder'));
+            Cache::forget($this->cacheKey('latest_unread'));
 
             $attachments = [];
             foreach ($message->getAttachments()->values() as $index => $attachment) {
@@ -203,6 +222,7 @@ class ImapMailbox implements Mailbox
     {
         Cache::forget($this->cacheKey('unread'));
         Cache::forget($this->cacheKey('unread_by_folder'));
+        Cache::forget($this->cacheKey('latest_unread'));
         Cache::forget($this->cacheKey('folders'));
     }
 

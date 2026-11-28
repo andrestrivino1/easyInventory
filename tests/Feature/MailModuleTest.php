@@ -196,7 +196,9 @@ class MailModuleTest extends TestCase
     /** @test */
     public function the_bell_counts_unread_and_refresh_clears_the_cache(): void
     {
-        $this->actingAs($this->admin)->getJson(route('mail.unread'))->assertOk()->assertJson(['configured' => true, 'count' => 1]);
+        $this->actingAs($this->admin)->getJson(route('mail.unread'))->assertOk()->assertJson(['configured' => true, 'count' => 1])
+            ->assertJsonPath('items.0.subject', 'Proforma VJP26-060')->assertJsonPath('items.0.from', 'Rider Glass')
+            ->assertJsonPath('items.0.url', route('mail.show', ['uid' => 7, 'folder' => 'INBOX']));
 
         $this->mailbox->configured = false;
         $this->actingAs($this->admin)->getJson(route('mail.unread'))->assertJson(['configured' => false]);

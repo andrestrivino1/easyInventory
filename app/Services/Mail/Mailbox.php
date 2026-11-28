@@ -47,6 +47,9 @@ interface Mailbox
     /** No leídos por carpeta: [ruta => cantidad] (para el menú lateral). */
     public function unreadByFolder(): array;
 
+    /** Últimos correos sin leer de Recibidos (resúmenes como los de messages()), para el panel de la campana. */
+    public function latestUnread(int $limit = 5): array;
+
     /** Correos sin leer en Recibidos (para la campana de notificaciones). */
     public function unreadCount(): int;
 

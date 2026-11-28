@@ -106,6 +106,13 @@ class FakeMailbox implements Mailbox
         }
     }
 
+    public function latestUnread(int $limit = 5): array
+    {
+        return collect($this->messages)->where('seen', false)->take($limit)
+            ->map(fn ($m) => array_intersect_key($m, array_flip(['uid', 'subject', 'from_name', 'from_email', 'date', 'seen', 'flagged', 'has_attachments'])))
+            ->values()->all();
+    }
+
     public function unreadByFolder(): array
     {
         return ['INBOX' => $this->unreadCount(), 'INBOX.Sent' => 0];

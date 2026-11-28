@@ -384,7 +384,16 @@ class MailController extends Controller
         }
 
         try {
-            return response()->json(['configured' => true, 'count' => $this->mailbox->unreadCount()]);
+            $count = $this->mailbox->unreadCount();
+            // Los últimos no leídos para el panel de la campana.
+            $items = collect($count ? $this->mailbox->latestUnread(5) : [])->map(fn ($m) => [
+                'from' => $m['from_name'] ?: $m['from_email'],
+                'subject' => $m['subject'],
+                'when' => $m['date'] ? ($m['date']->isToday() ? $m['date']->format('H:i') : $m['date']->translatedFormat('j M')) : '',
+                'url' => route('mail.show', ['uid' => $m['uid'], 'folder' => 'INBOX']),
+            ])->values();
+
+            return response()->json(['configured' => true, 'count' => $count, 'items' => $items]);
         } catch (MailboxException $e) {
             return response()->json(['configured' => true, 'count' => null, 'error' => true]);
         }
