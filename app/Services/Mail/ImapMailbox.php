@@ -3,10 +3,13 @@
 namespace App\Services\Mail;
 
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 use Webklex\PHPIMAP\Client;
 use Webklex\PHPIMAP\ClientManager;
 use Webklex\PHPIMAP\Folder;
+use Webklex\PHPIMAP\Header;
+use Webklex\PHPIMAP\IMAP;
 use Webklex\PHPIMAP\Message;
 
 /** Implementación IMAP (webklex/php-imap) para correo de cPanel o Professional Email de GoDaddy. */
@@ -27,33 +30,69 @@ class ImapMailbox implements Mailbox
 
     public function folders(): array
     {
-        return $this->attempt(function () {
+        // Las carpetas casi nunca cambian: se guardan 10 minutos.
+        return Cache::remember($this->cacheKey('folders'), 600, fn () => $this->attempt(function () {
             return $this->client()->getFolders(false)
                 ->reject(fn (Folder $folder) => $folder->no_select)
                 ->map(fn (Folder $folder) => ['path' => $folder->path, 'name' => $folder->full_name ?: $folder->name])
                 ->values()
                 ->all();
-        });
+        }));
     }
 
+    /**
+     * Lista paginada pidiendo al servidor solo los encabezados y marcas de la
+     * página, en dos órdenes IMAP. No se usa el armado de mensajes de la
+     * librería: con "dejar sin leer" envía una orden por cada correo no leído
+     * y la lista tardaba ~20 s con GoDaddy.
+     */
     public function messages(string $folder, int $page, ?string $search = null): LengthAwarePaginator
     {
         return $this->attempt(function () use ($folder, $page, $search) {
-            $query = $this->folder($folder)->messages()
-                ->setFetchBody(false)
-                ->setFetchOrder('desc')
-                ->leaveUnread();
-            $query = $search ? $query->whereText($search) : $query->whereAll();
+            $box = $this->folder($folder);
+            $query = $box->messages();
+            $uids = ($search ? $query->whereText($search) : $query->whereAll())->search()
+                ->map(fn ($uid) => (int) $uid)->sortDesc()->values();
 
-            $paginator = $query->paginate((int) $this->config['per_page'], max(1, $page), 'page');
+            $perPage = (int) $this->config['per_page'];
+            $page = max(1, $page);
+            $pageUids = $uids->forPage($page, $perPage)->values()->all();
+            $items = [];
 
-            $paginator->setCollection($paginator->getCollection()->map(fn (Message $m) => $this->summary($m))->values());
+            if ($pageUids) {
+                $client = $this->client();
+                $client->openFolder($box->path);
+                $connection = $client->getConnection();
+                $flags = $connection->flags($pageUids, IMAP::ST_UID)->validatedData();
+                $headers = $connection->headers($pageUids, 'RFC822', IMAP::ST_UID)->validatedData();
 
-            return $paginator;
+                foreach ($pageUids as $uid) {
+                    if (! isset($headers[$uid])) {
+                        continue;
+                    }
+                    $items[] = $this->headerSummary($uid, new Header($headers[$uid], $client->getConfig()), $flags[$uid] ?? []);
+                }
+            }
+
+            return new LengthAwarePaginator($items, $uids->count(), $perPage, $page);
         });
     }
 
     public function message(string $folder, int $uid): array
+    {
+        // Lo piden la ficha y el iframe del cuerpo: se descarga una sola vez.
+        $key = $this->cacheKey("message:{$folder}:{$uid}");
+        if ($cached = Cache::get($key)) {
+            return $cached;
+        }
+
+        $message = $this->fetchMessage($folder, $uid);
+        Cache::put($key, $message, 600);
+
+        return $message;
+    }
+
+    private function fetchMessage(string $folder, int $uid): array
     {
         return $this->attempt(function () use ($folder, $uid) {
             $message = $this->folder($folder)->query()->getMessageByUid($uid);
@@ -160,6 +199,32 @@ class ImapMailbox implements Mailbox
             'seen' => $message->getFlags()->has('seen'),
             'has_attachments' => $message->hasAttachments(),
         ];
+    }
+
+    /** Resumen para la lista a partir del encabezado crudo (sin descargar el cuerpo). */
+    private function headerSummary(int $uid, Header $header, array $rawFlags): array
+    {
+        $from = $header->get('from')->first();
+        $date = $header->get('date')->first();
+        $type = strtolower((string) $header->get('content_type')->first());
+        $flags = array_map(fn ($f) => strtolower(ltrim((string) $f, '\\')), $rawFlags);
+
+        return [
+            'uid' => $uid,
+            'subject' => trim((string) $header->get('subject')) ?: '(sin asunto)',
+            'from_name' => $from->personal ?? '',
+            'from_email' => $from->mail ?? '',
+            'date' => $date ? \Carbon\Carbon::instance($date)->setTimezone(config('app.timezone')) : null,
+            'seen' => in_array('seen', $flags, true),
+            // Aproximación sin bajar el cuerpo: "multipart/mixed" suele traer adjuntos.
+            'has_attachments' => str_contains($type, 'multipart/mixed'),
+        ];
+    }
+
+    /** Claves de caché por buzón, para que un cambio de cuenta no mezcle datos. */
+    private function cacheKey(string $suffix): string
+    {
+        return 'mailbox:' . md5((string) $this->config['host'] . '|' . (string) $this->config['username']) . ':' . $suffix;
     }
 
     private function addresses($attribute): array
