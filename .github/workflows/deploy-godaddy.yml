@@ -1,0 +1,110 @@
+# Despliegue automático de easyInventory en el hosting cPanel de GoDaddy.
+#
+# 1. Sube por FTP solo los archivos nuevos o modificados (como en serviglass-girardot).
+# 2. Entra por SSH a instalar dependencias de Composer, migrar y limpiar cachés.
+#
+# Ruta en el servidor: /home/yo63sgm5pah9/public_html/vidriosjyp.com.co/inventory
+# (la raíz de Laravel; el .htaccess de esa carpeta reescribe hacia public/).
+#
+# Secretos requeridos en GitHub → Settings → Secrets and variables → Actions:
+#   FTP_SERVER        50.63.2.110 (o ftp.vidriosjyp.com.co)
+#   FTP_USERNAME      cuenta FTP cuya raíz sea la carpeta inventory (cPanel → Cuentas de FTP)
+#   FTP_PASSWORD      contraseña de esa cuenta FTP
+#   SSH_HOST          50.63.2.110
+#   SSH_USERNAME      yo63sgm5pah9
+#   SSH_PRIVATE_KEY   contenido completo de la llave privada de despliegue (autorizada en cPanel → Acceso SSH)
+#
+# Nunca se suben: .env, vendor/ (lo instala Composer en el servidor), storage/ (archivos
+# subidos, logs y sesiones de producción), tests, specs ni la configuración local.
+# Si el servidor no acepta FTPS, cambie `protocol` a "ftp".
+
+name: Desplegar en GoDaddy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "specs/**"
+      - "tests/**"
+      - ".specify/**"
+      - ".claude/**"
+      - "**.md"
+  workflow_dispatch:
+
+concurrency:
+  group: despliegue-godaddy
+  cancel-in-progress: false
+
+env:
+  DEPLOY_PATH: /home/yo63sgm5pah9/public_html/vidriosjyp.com.co/inventory
+
+jobs:
+  desplegar:
+    name: Subir por FTP y actualizar por SSH
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Revisar sintaxis PHP
+        run: find app config database routes -name "*.php" -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: Subir por FTP (solo archivos nuevos o modificados)
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./
+          server-dir: ./
+          state-name: .ftp-deploy-sync-state.json
+          log-level: standard
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            .env
+            .env.*
+            !.env.example
+            vendor/**
+            node_modules/**
+            storage/**
+            tests/**
+            specs/**
+            .specify/**
+            .claude/**
+            .cpanel.yml
+            phpunit.xml
+            **/*.md
+
+      - name: Composer, migraciones y cachés por SSH
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          DEPLOY_PATH: ${{ env.DEPLOY_PATH }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: 22
+          envs: DEPLOY_PATH
+          script_stop: true
+          script: |
+            set -e
+            cd "$DEPLOY_PATH"
+            PHP=/usr/local/bin/php
+            # Modo mantenimiento mientras se migra; se levanta aunque algo falle.
+            $PHP artisan down --retry=30 || true
+            trap '$PHP artisan up' EXIT
+            # --ignore-platform-req=php+: iio/libmergepdf declara php ^7.1 aunque funciona en 8.3.
+            /usr/local/bin/composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --ignore-platform-req=php+
+            $PHP artisan config:clear
+            $PHP artisan migrate --force
+            $PHP artisan view:clear
+            $PHP artisan route:clear
+            $PHP artisan cache:clear || true
+            $PHP artisan --version
+            echo "Despliegue completado en $DEPLOY_PATH"
