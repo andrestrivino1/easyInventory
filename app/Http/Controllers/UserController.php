@@ -64,7 +64,7 @@ class UserController extends Controller
             'nombre_completo' => 'required|string|max:100',
             'email' => 'required|email|unique:users,email',
             'telefono' => 'nullable|string|max:20',
-            'rol' => 'required|in:admin,clientes,cliente_funcionario,funcionario,importer,import_viewer,proveedor_itr,placas',
+            'rol' => 'required|in:admin,clientes,cliente_funcionario,funcionario,importer,import_viewer,proveedor_itr,placas,asistente_contable',
             'password' => 'required|string|min:6|confirmed',
         ];
 
@@ -169,7 +169,7 @@ class UserController extends Controller
             'nombre_completo' => 'required|string|max:100',
             'email' => 'required|email|unique:users,email,' . $usuario->id,
             'telefono' => 'nullable|string|max:20',
-            'rol' => 'required|in:admin,clientes,cliente_funcionario,funcionario,importer,import_viewer,proveedor_itr,placas',
+            'rol' => 'required|in:admin,clientes,cliente_funcionario,funcionario,importer,import_viewer,proveedor_itr,placas,asistente_contable',
             'password' => 'nullable|string|min:6|confirmed',
         ];
 

@@ -16,7 +16,7 @@ class ItrController extends Controller
     public function index()
     {
         $user = Auth::user();
-        if (!in_array($user->rol, ['admin', 'funcionario', 'proveedor_itr'])) {
+        if (!in_array($user->rol, ['admin', 'funcionario', 'proveedor_itr', 'asistente_contable'])) {
             abort(403, 'No tiene permiso para acceder al módulo ITR.');
         }
 
@@ -31,7 +31,7 @@ class ItrController extends Controller
     public function updateDate(Request $request, $id)
     {
         $user = Auth::user();
-        if (!in_array($user->rol, ['admin', 'funcionario', 'proveedor_itr'])) {
+        if (!in_array($user->rol, ['admin', 'funcionario', 'proveedor_itr', 'asistente_contable'])) {
             abort(403);
         }
 
@@ -81,7 +81,7 @@ class ItrController extends Controller
     public function uploadEvidence(Request $request, $id)
     {
         $user = Auth::user();
-        if (!in_array($user->rol, ['admin', 'funcionario', 'proveedor_itr'])) {
+        if (!in_array($user->rol, ['admin', 'funcionario', 'proveedor_itr', 'asistente_contable'])) {
             abort(403);
         }
 
@@ -127,7 +127,7 @@ class ItrController extends Controller
     public function downloadEvidence(Itr $itr, string $type)
     {
         $user = Auth::user();
-        if (!in_array($user->rol, ['admin', 'funcionario', 'proveedor_itr'])) {
+        if (!in_array($user->rol, ['admin', 'funcionario', 'proveedor_itr', 'asistente_contable'])) {
             abort(403);
         }
 
@@ -158,7 +158,7 @@ class ItrController extends Controller
     public function dateHistory($id, string $field)
     {
         $user = Auth::user();
-        if (!in_array($user->rol, ['admin', 'funcionario', 'proveedor_itr'])) {
+        if (!in_array($user->rol, ['admin', 'funcionario', 'proveedor_itr', 'asistente_contable'])) {
             abort(403);
         }
 

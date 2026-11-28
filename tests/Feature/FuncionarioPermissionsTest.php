@@ -68,6 +68,40 @@ class FuncionarioPermissionsTest extends TestCase
         ])->assertSessionHasErrors('provider_id');
     }
 
+    /** @test Rol de Paola: ITR, conductores (con seguridad social) y correo; nada más. */
+    public function the_accounting_assistant_only_reaches_itr_drivers_and_mail(): void
+    {
+        $admin = $this->admin('admin@vjp.test');
+        $this->actingAs($admin)->post(route('users.store'), [
+            'nombre_completo' => 'YULY PAOLA PINILLA', 'name' => 'Paola', 'email' => 'paola@test.com',
+            'rol' => 'asistente_contable', 'password' => 'secret123', 'password_confirmation' => 'secret123',
+        ])->assertSessionHasNoErrors();
+        $paola = \App\Models\User::where('email', 'paola@test.com')->firstOrFail();
+
+        $this->actingAs($paola)->get(route('home'))->assertRedirect(route('itrs.index'));
+        $this->actingAs($paola)->get(route('itrs.index'))->assertOk()
+            ->assertSee(route('drivers.index'), false)->assertDontSee(route('stock.index'), false);
+        $this->actingAs($paola)->get(route('drivers.create'))->assertOk();
+
+        // Crear un conductor con su seguridad social.
+        $this->actingAs($paola)->post(route('drivers.store'), [
+            'name' => 'Conductor Uno', 'identity' => '123456', 'vehicle_plate' => 'ABC123',
+            'social_security_date' => '2026-12-31',
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('drivers', ['identity' => '123456', 'social_security_date' => '2026-12-31']);
+
+        // Fuera de su alcance: se le devuelve a ITR.
+        foreach (['stock.index', 'salidas.index', 'transfer-orders.index', 'imports.funcionario-index', 'products.index'] as $route) {
+            $this->actingAs($paola)->get(route($route))->assertRedirect(route('itrs.index'));
+        }
+
+        // Correo: con un buzón asignado lo usa.
+        $box = \App\Models\Mailbox::create(['email' => 'asisadmonycontable@test.com', 'password' => 'x', 'active' => true]);
+        $box->users()->attach($paola->id);
+        $this->assertTrue(\App\Models\Mailbox::visibleTo($paola)->contains('id', $box->id));
+        $this->actingAs($paola)->get(route('itrs.index'))->assertSee(route('mail.index'), false);
+    }
+
     /** @test Los demás pedidos ya estaban permitidos: se deja constancia. */
     public function the_funcionario_reaches_transfers_exits_drivers_stock_itr_and_traceability(): void
     {

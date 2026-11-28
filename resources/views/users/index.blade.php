@@ -13,6 +13,7 @@
         'import_viewer' => ['Visualizador de importaciones', 'neutral'],
         'proveedor_itr' => ['Proveedor ITR (desembalaje)', 'warning'],
         'placas' => ['Placas (liquidación de viajes)', 'success'],
+        'asistente_contable' => ['Asistente administrativa y contable', 'info'],
     ];
 @endphp
 

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 class Mailbox extends Model
 {
     /** Roles que pueden usar el módulo Correo. */
-    public const ROLES = ['admin', 'funcionario'];
+    public const ROLES = ['admin', 'funcionario', 'asistente_contable'];
 
     protected $fillable = [
         'email', 'name', 'password', 'imap_host', 'imap_port', 'imap_encryption', 'sent_folder', 'for_everyone', 'active',

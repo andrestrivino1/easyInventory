@@ -154,6 +154,17 @@ class BlockImporterAccess
                 if (!in_array($routeName, $allowedRoutes) && !$isAllowedPath && $routeName !== null) {
                     return redirect()->route('liquidaciones.index')->with('error', 'Acceso no autorizado. Solo puedes acceder a Liquidación de Viajes.');
                 }
+            } elseif ($userRole === 'asistente_contable') {
+                // Asistente administrativa y contable: ITR, conductores (con seguridad social) y su correo.
+                $routeName = optional($request->route())->getName();
+                $allowedPrefixes = ['itrs.', 'drivers.', 'mail.'];
+                $allowed = in_array($routeName, ['home', 'logout', 'language.switch'], true)
+                    || $routeName === null
+                    || collect($allowedPrefixes)->contains(fn ($prefix) => str_starts_with((string) $routeName, $prefix));
+
+                if (! $allowed) {
+                    return redirect()->route('itrs.index')->with('error', 'Acceso no autorizado. Solo puedes acceder a ITR, Conductores y Correo.');
+                }
             }
         }
         

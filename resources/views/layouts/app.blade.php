@@ -44,10 +44,15 @@
                 $isImportViewer = $user && $user->rol === 'import_viewer';
                 $isProveedorItr = $user && $user->rol === 'proveedor_itr';
                 $isPlacas = $user && $user->rol === 'placas';
+                $isAsistenteContable = $user && $user->rol === 'asistente_contable';
                 $isClienteFuncionario = $user && $user->rol === 'cliente_funcionario';
             @endphp
             @if($isProveedorItr)
                 <li><a class="nav-link {{ request()->routeIs('itrs.*') ? 'active' : '' }}" href="{{ route('itrs.index') }}"><i class="bi bi-box-seam"></i> ITR (Desembalaje)</a></li>
+            @elseif($isAsistenteContable)
+                {{-- Asistente administrativa y contable: ITR, conductores (seguridad social) y correo. --}}
+                <li><a class="nav-link {{ request()->routeIs('itrs.*') ? 'active' : '' }}" href="{{ route('itrs.index') }}"><i class="bi bi-box-seam"></i> ITR (Desembalaje)</a></li>
+                <li><a class="nav-link {{ request()->routeIs('drivers.*') ? 'active' : '' }}" href="{{ route('drivers.index') }}"><i class="bi bi-truck"></i> {{ __('common.conductores') }}</a></li>
             @elseif($isPlacas)
                 <li><a class="nav-link {{ request()->routeIs('liquidaciones.*') ? 'active' : '' }}" href="{{ route('liquidaciones.index') }}"><i class="bi bi-cash-coin"></i> Liquidación de Viajes</a></li>
             @elseif(!$isImporter && !$isImportViewer)

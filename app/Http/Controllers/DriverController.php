@@ -18,7 +18,7 @@ class DriverController extends Controller
     {
         $user = \Illuminate\Support\Facades\Auth::user();
         // Solo admin y funcionarios pueden crear conductores
-        if (!in_array($user->rol, ['admin', 'funcionario'])) {
+        if (!in_array($user->rol, ['admin', 'funcionario', 'asistente_contable'])) {
             return redirect()->route('drivers.index')->with('error', 'No tienes permiso para realizar esta acción.');
         }
         return view('drivers.create');
@@ -28,7 +28,7 @@ class DriverController extends Controller
     {
         $user = \Illuminate\Support\Facades\Auth::user();
         // Solo admin y funcionarios pueden crear conductores
-        if (!in_array($user->rol, ['admin', 'funcionario'])) {
+        if (!in_array($user->rol, ['admin', 'funcionario', 'asistente_contable'])) {
             return redirect()->route('drivers.index')->with('error', 'No tienes permiso para realizar esta acción.');
         }
 
@@ -67,7 +67,7 @@ class DriverController extends Controller
     {
         $user = \Illuminate\Support\Facades\Auth::user();
         // Solo admin y funcionarios pueden editar conductores
-        if (!in_array($user->rol, ['admin', 'funcionario'])) {
+        if (!in_array($user->rol, ['admin', 'funcionario', 'asistente_contable'])) {
             return redirect()->route('drivers.index')->with('error', 'No tienes permiso para realizar esta acción.');
         }
         return view('drivers.edit', compact('driver'));
@@ -77,7 +77,7 @@ class DriverController extends Controller
     {
         $user = \Illuminate\Support\Facades\Auth::user();
         // Solo admin y funcionarios pueden editar conductores
-        if (!in_array($user->rol, ['admin', 'funcionario'])) {
+        if (!in_array($user->rol, ['admin', 'funcionario', 'asistente_contable'])) {
             return redirect()->route('drivers.index')->with('error', 'No tienes permiso para realizar esta acción.');
         }
         $data = $request->validate([

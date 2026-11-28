@@ -38,6 +38,11 @@ class HomeController extends Controller
             return redirect()->route('itrs.index');
         }
 
+        // Asistente administrativa y contable: ITR, conductores y correo; entra por ITR.
+        if (auth()->check() && auth()->user()->rol === 'asistente_contable') {
+            return redirect()->route('itrs.index');
+        }
+
         // Si el usuario es placas, redirigir al módulo de Liquidación de Viajes
         if (auth()->check() && auth()->user()->rol === 'placas') {
             return redirect()->route('liquidaciones.index');

@@ -52,6 +52,7 @@
               <option value="import_viewer" {{ old('rol')=='import_viewer' ? 'selected':'' }}>Visualizador de Importaciones</option>
               <option value="proveedor_itr" {{ old('rol')=='proveedor_itr' ? 'selected':'' }}>PROVEEDOR ITR (Desembalaje)</option>
               <option value="placas" {{ old('rol')=='placas' ? 'selected':'' }}>Placas (Liquidación de Viajes)</option>
+              <option value="asistente_contable" {{ old('rol')=='asistente_contable' ? 'selected':'' }}>Asistente administrativa y contable (ITR, conductores, correo)</option>
               <option value="admin" {{ old('rol')=='admin' ? 'selected':'' }}>Administrador</option>
           </select>
           @error('rol')<div class="invalid-feedback">{{ $message }}</div>@enderror
