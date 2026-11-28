@@ -51,7 +51,7 @@
                 <tr>
                     <td>{{ $item->product->nombre ?? '-' }} {{ $item->product->medidas ?? '' }}</td>
                     <td class="num">{{ $item->total_sheets }}</td>
-                    <td class="num">{{ $item->square_meters === null ? '—' : number_format($item->square_meters, 2, ',', '.') }}</td>
+                    <td class="num">{{ $item->currentSquareMeters() === null ? '—' : number_format($item->currentSquareMeters(), 2, ',', '.') }}</td>
                     <td class="num">{{ $usd($item->fob_usd) }}</td>
                     <td class="num">{{ $cop($results[$item->id]['total']) }}</td>
                     <td class="num final">{{ $cop($results[$item->id]['final_per_sheet']) }}</td>
@@ -61,7 +61,7 @@
         <tr>
             <th>TOTAL</th>
             <th class="num">{{ $result['totals']['sheets'] }}</th>
-            <th class="num">{{ number_format($items->sum(fn ($row) => $row['item']->square_meters), 2, ',', '.') }}</th>
+            <th class="num">{{ number_format($items->sum(fn ($row) => $row['item']->currentSquareMeters()), 2, ',', '.') }}</th>
             <th class="num">{{ $usd($result['totals']['fob']) }}</th>
             <th class="num">{{ $cop($result['totals']['total']) }}</th>
             <th></th><th></th>
@@ -121,6 +121,20 @@
 
 @if($liquidation->notes)
     <p><strong>Notas:</strong> {{ $liquidation->notes }}</p>
+@endif
+
+@if($liquidation->attachments->isNotEmpty())
+    <table>
+        <tr><th colspan="3">SOPORTES DE PAGO</th></tr>
+        <tr><th>CONCEPTO</th><th>ARCHIVO</th><th>SUBIDO</th></tr>
+        @foreach($liquidation->attachments as $file)
+            <tr>
+                <td>{{ $file->concept_label }}</td>
+                <td>{{ $file->original_name }}</td>
+                <td>{{ $file->created_at->format('d/m/Y') }} · {{ optional($file->uploadedBy)->nombre_completo ?: optional($file->uploadedBy)->name }}</td>
+            </tr>
+        @endforeach
+    </table>
 @endif
 
 <table class="sign">

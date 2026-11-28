@@ -72,6 +72,11 @@ class ImportLiquidation extends Model
         return $this->belongsTo(Import::class);
     }
 
+    public function attachments()
+    {
+        return $this->hasMany(ImportLiquidationAttachment::class)->orderBy('concept')->orderBy('id');
+    }
+
     public function preparedBy()
     {
         return $this->belongsTo(User::class, 'prepared_by_user_id');

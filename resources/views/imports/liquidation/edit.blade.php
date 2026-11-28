@@ -77,7 +77,7 @@
                         <tr class="liq-item" data-id="{{ $item->id }}" data-container="{{ $container->id }}" data-boxes="{{ $item->boxes }}" data-sheets="{{ $item->total_sheets }}">
                             <td>{{ $item->product->nombre ?? '-' }} <small class="text-muted">{{ $item->product->medidas ?? '' }} · {{ $item->boxes }} cajas</small></td>
                             <td class="num">{{ $item->total_sheets }}</td>
-                            <td class="num">{{ $item->square_meters === null ? '—' : number_format($item->square_meters, 2, ',', '.') }}</td>
+                            <td class="num">{{ $item->currentSquareMeters() === null ? '—' : number_format($item->currentSquareMeters(), 2, ',', '.') }}</td>
                             <td><input type="number" step="0.01" min="0" class="liq-fob" name="items[{{ $item->id }}][fob_usd]" value="{{ old('items.'.$item->id.'.fob_usd', $item->fob_usd) }}" {{ $disabled }}></td>
                             <td class="num" data-out="total">{{ $cop($results[$item->id]['total']) }}</td>
                             <td class="num final" data-out="final">{{ $cop($results[$item->id]['final_per_sheet']) }}</td>
@@ -89,7 +89,7 @@
                     <tr>
                         <th>TOTAL</th>
                         <th class="num">{{ $result['totals']['sheets'] }}</th>
-                        <th class="num">{{ number_format($items->sum(fn ($row) => $row['item']->square_meters), 2, ',', '.') }}</th>
+                        <th class="num">{{ number_format($items->sum(fn ($row) => $row['item']->currentSquareMeters()), 2, ',', '.') }}</th>
                         <th class="num" id="liq-total-fob">{{ $usd($result['totals']['fob']) }}</th>
                         <th class="num" id="liq-total">{{ $cop($result['totals']['total']) }}</th>
                         <th></th><th></th>
@@ -175,8 +175,17 @@
         <div class="d-flex justify-content-between mt-3">
             <a href="{{ route('import-liquidations.index') }}" class="btn btn-link">Volver</a>
             <div>
+                @unless($readOnly)
+                    {{-- Formulario aparte (abajo): no se anidan formularios. --}}
+                    <button type="submit" form="liq-refresh-form" class="btn btn-outline-secondary" title="Vuelve a leer contenedores, referencias, láminas y metros de la importación. Los costos digitados se conservan.">
+                        <i class="bi bi-arrow-repeat"></i> Actualizar desde la importación
+                    </button>
+                @endunless
                 @if($liquidation->calculated_at)
                     <a href="{{ route('import-liquidations.pdf', [$import->id, $number]) }}" class="btn btn-outline-danger">Imprimir / PDF</a>
+                    @if($liquidation->attachments->isNotEmpty())
+                        <a href="{{ route('import-liquidations.pdf', [$import->id, $number, 'soportes' => 1]) }}" class="btn btn-outline-danger" title="La liquidación con los soportes de pago unidos al final">PDF con soportes</a>
+                    @endif
                     @if(Auth::user()->rol === 'admin')
                         <a href="{{ route('mail.compose', ['attach' => 'import_liquidation:' . $import->id . ':' . $number]) }}" class="btn btn-outline-primary"><i class="bi bi-envelope"></i> Enviar por correo</a>
                     @endif
@@ -187,6 +196,14 @@
             </div>
         </div>
     </form>
+
+    @unless($readOnly)
+        <form id="liq-refresh-form" method="POST" action="{{ route('import-liquidations.refresh', [$import->id, $number]) }}" style="display:none;">
+            @csrf
+        </form>
+    @endunless
+
+    @include('imports.liquidation.partials.supports', ['liquidation' => $liquidation, 'import' => $import])
 </div>
 
 <script>

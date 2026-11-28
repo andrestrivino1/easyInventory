@@ -408,7 +408,11 @@ class ImportController extends Controller
         $import = $this->createImportWithUniqueDoCode($importAttributes, $arrivalDate);
 
         // Contenedores: se guardan si tienen número o al menos una referencia
-        DB::transaction(fn () => app(ImportContainerSync::class)->sync($import, $request, $request->input('containers', [])));
+        DB::transaction(function () use ($import, $request) {
+            app(ImportContainerSync::class)->sync($import, $request, $request->input('containers', []));
+            // Su(s) liquidación(es) nacen con la importación (spec 009, ajustes del 28-nov).
+            app(\App\Services\ImportLiquidationSync::class)->sync($import);
+        });
 
         if (Auth::user()->rol === 'funcionario') {
             return redirect()->route('imports.funcionario-index')->with('success', "Importación {$import->do_code} creada.");
@@ -545,6 +549,8 @@ class ImportController extends Controller
             app(ImportContainerSync::class)->sync($import, $request, $containers);
             // La nota del stock ya asignado muestra la bodega de recepción.
             \App\Services\ImportAllocationService::refreshNotes($import);
+            // Liquidaciones al día: crea las que falten y recalcula metros; los costos no se tocan.
+            app(\App\Services\ImportLiquidationSync::class)->sync($import);
         });
 
         if (Auth::user()->rol === 'admin') {

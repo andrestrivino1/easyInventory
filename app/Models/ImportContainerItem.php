@@ -59,6 +59,30 @@ class ImportContainerItem extends Model
         return max(0, $this->boxes - $this->allocatedBoxes());
     }
 
+    /**
+     * Metros con las medidas ACTUALES del producto (si se corrigen después de crear la
+     * importación, la liquidación los ve al instante). Sin medidas, el valor guardado.
+     */
+    public function currentSquareMeters(): ?float
+    {
+        return self::squareMetersFor($this->product, $this->total_sheets) ?? $this->square_meters;
+    }
+
+    /** Recalcula los metros guardados de las referencias de un producto (al editar el producto). */
+    public static function refreshSquareMetersForProduct(Product $product): int
+    {
+        $updated = 0;
+        foreach (static::where('product_id', $product->id)->get() as $item) {
+            $meters = self::squareMetersFor($product, $item->total_sheets);
+            if ($meters !== null && (float) $item->square_meters !== $meters) {
+                $item->update(['square_meters' => $meters]);
+                $updated++;
+            }
+        }
+
+        return $updated;
+    }
+
     /** Metros cuadrados según las medidas del producto (alto y ancho en cm). */
     public static function squareMetersFor(?Product $product, int $sheets): ?float
     {

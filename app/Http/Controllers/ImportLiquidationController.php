@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
  */
 class ImportLiquidationController extends Controller
 {
-    private const RELATIONS = ['user', 'containers.items.product', 'liquidations.preparedBy'];
+    private const RELATIONS = ['user', 'containers.items.product', 'liquidations.preparedBy', 'liquidations.attachments.uploadedBy'];
 
     private $calculator;
 
@@ -48,7 +48,11 @@ class ImportLiquidationController extends Controller
             return $this->noItems($id);
         }
 
-        // No se guarda nada hasta que el admin pulse Guardar.
+        // La liquidación lee siempre la importación actual: se crean las que falten
+        // (importaciones anteriores a este cambio) y se recalculan los metros.
+        if (Auth::user()->rol === 'admin') {
+            app(\App\Services\ImportLiquidationSync::class)->sync($import);
+        }
         $liquidation = $import->liquidationFor($number) ?: $this->newLiquidation($import, $number);
 
         return view('imports.liquidation.edit', [
@@ -138,6 +142,23 @@ class ImportLiquidationController extends Controller
             ->with('success', ImportLiquidation::titleFor($number) . ' guardada.');
     }
 
+    /** Botón "Actualizar desde la importación": respaldo manual de la sincronización. */
+    public function refresh($id, $number = 1)
+    {
+        [$import, $number] = $this->load($id, $number);
+
+        if (! $import) {
+            return $this->noItems($id);
+        }
+
+        $result = app(\App\Services\ImportLiquidationSync::class)->sync($import);
+        $message = 'Liquidación actualizada con los datos actuales de la importación'
+            . ($result['meters'] ? " ({$result['meters']} referencia(s) con metros corregidos)" : '')
+            . ($result['created'] ? " y {$result['created']} liquidación(es) nueva(s)" : '') . '.';
+
+        return redirect()->route('import-liquidations.edit', [$import->id, $number])->with('success', $message);
+    }
+
     public function pdf($id, $number = 1)
     {
         [$import, $number] = $this->load($id, $number);
@@ -150,10 +171,67 @@ class ImportLiquidationController extends Controller
 
         [$name, $content] = self::document($import, $liquidation, $this->calculator);
 
+        // ?soportes=1: la liquidación con sus soportes de pago al final.
+        if (request()->boolean('soportes') && $liquidation->attachments->isNotEmpty()) {
+            $content = self::withSupports($content, $liquidation);
+            $name = str_replace('.pdf', '-con-soportes.pdf', $name);
+        }
+
         return response($content, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="' . $name . '"',
         ]);
+    }
+
+    /**
+     * Une al PDF de la liquidación sus soportes: los PDF tal cual y las fotos como
+     * una página cada una. Un PDF que la librería no pueda leer se omite (queda
+     * listado en la liquidación) en vez de impedir la descarga.
+     */
+    private static function withSupports(string $liquidationPdf, ImportLiquidation $liquidation): string
+    {
+        $parts = [['raw' => $liquidationPdf]];
+        foreach ($liquidation->attachments as $file) {
+            $path = \Illuminate\Support\Facades\Storage::path($file->file_path);
+            if (! is_file($path)) {
+                continue;
+            }
+            if ($file->isPdf()) {
+                $parts[] = ['file' => $path];
+            } elseif ($file->isImage()) {
+                $img = 'data:' . $file->mime . ';base64,' . base64_encode(file_get_contents($path));
+                $html = '<html><body style="margin:0;font-family:DejaVu Sans,sans-serif;font-size:10px;">'
+                    . '<div style="margin:0 0 6px;">' . e($file->concept_label . ' · ' . $file->original_name) . '</div>'
+                    . '<img src="' . $img . '" style="max-width:100%;max-height:700px;"></body></html>';
+                $parts[] = ['raw' => Pdf::loadHTML($html)->setPaper('letter', 'portrait')->output()];
+            }
+        }
+
+        $merge = function (array $parts) {
+            $merger = new \iio\libmergepdf\Merger();
+            foreach ($parts as $part) {
+                isset($part['raw']) ? $merger->addRaw($part['raw']) : $merger->addFile($part['file']);
+            }
+
+            return $merger->merge();
+        };
+
+        try {
+            return $merge($parts);
+        } catch (\Throwable $e) {
+            // Algún PDF no es compatible: se prueban uno a uno y se dejan los que sirven.
+            $ok = [$parts[0]];
+            foreach (array_slice($parts, 1) as $part) {
+                try {
+                    $merge([$part]);
+                    $ok[] = $part;
+                } catch (\Throwable $ignored) {
+                    \Log::warning('Soporte de pago omitido del PDF unido: ' . ($part['file'] ?? 'imagen'));
+                }
+            }
+
+            return $merge($ok);
+        }
     }
 
     /**

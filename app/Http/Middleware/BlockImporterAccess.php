@@ -67,6 +67,7 @@ class BlockImporterAccess
                     'import-liquidations.index',
                     'import-liquidations.edit',
                     'import-liquidations.pdf',
+                    'payment-supports.download', // soportes de pago desde la liquidación
                     'language.switch',
                     'home',
                     'logout'
@@ -157,7 +158,7 @@ class BlockImporterAccess
             } elseif ($userRole === 'asistente_contable') {
                 // Asistente administrativa y contable: ITR, conductores (con seguridad social) y su correo.
                 $routeName = optional($request->route())->getName();
-                $allowedPrefixes = ['itrs.', 'drivers.', 'mail.'];
+                $allowedPrefixes = ['itrs.', 'drivers.', 'mail.', 'payment-supports.'];
                 $allowed = in_array($routeName, ['home', 'logout', 'language.switch'], true)
                     || $routeName === null
                     || collect($allowedPrefixes)->contains(fn ($prefix) => str_starts_with((string) $routeName, $prefix));

@@ -179,6 +179,9 @@ class ProductController extends Controller
         }
 
         $product->update($data);
+        // Las medidas pudieron cambiar: los metros de las importaciones se recalculan (spec 009).
+        \App\Models\ImportContainerItem::refreshSquareMetersForProduct($product->fresh());
+
         return redirect()->route('products.index')->with('success', 'Producto actualizado correctamente.');
     }
 

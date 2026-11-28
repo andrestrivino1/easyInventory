@@ -50,7 +50,9 @@ class ImportLiquidationTest extends TestCase
         [$admin, $import, $container, $items] = $this->importWithItems();
 
         $this->actingAs($admin)->get(route('import-liquidations.edit', $import->id))->assertOk()->assertSee('FORMATO LIQUIDACION IMPORTACION');
-        $this->assertSame(0, ImportLiquidation::count(), 'Abrir no crea la liquidación');
+        // Ajuste del 28-nov: la liquidación existe ligada a la importación, pero sin liquidar hasta guardar costos.
+        $this->assertSame(1, ImportLiquidation::count());
+        $this->assertNull(ImportLiquidation::first()->calculated_at);
 
         $this->actingAs($admin)->put(route('import-liquidations.update', $import->id), $this->payload($container, $items))
             ->assertSessionHasNoErrors()->assertRedirect();

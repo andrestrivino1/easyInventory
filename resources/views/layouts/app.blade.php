@@ -53,6 +53,7 @@
                 {{-- Asistente administrativa y contable: ITR, conductores (seguridad social) y correo. --}}
                 <li><a class="nav-link {{ request()->routeIs('itrs.*') ? 'active' : '' }}" href="{{ route('itrs.index') }}"><i class="bi bi-box-seam"></i> ITR (Desembalaje)</a></li>
                 <li><a class="nav-link {{ request()->routeIs('drivers.*') ? 'active' : '' }}" href="{{ route('drivers.index') }}"><i class="bi bi-truck"></i> {{ __('common.conductores') }}</a></li>
+                <li><a class="nav-link {{ request()->routeIs('payment-supports.*') ? 'active' : '' }}" href="{{ route('payment-supports.index') }}"><i class="bi bi-paperclip"></i> Soportes de pago</a></li>
             @elseif($isPlacas)
                 <li><a class="nav-link {{ request()->routeIs('liquidaciones.*') ? 'active' : '' }}" href="{{ route('liquidaciones.index') }}"><i class="bi bi-cash-coin"></i> Liquidación de Viajes</a></li>
             @elseif(!$isImporter && !$isImportViewer)
@@ -90,6 +91,9 @@
             @endif
             @if($user && in_array($user->rol, ['admin', 'import_viewer']))
                 <li><a class="nav-link {{ request()->routeIs('import-liquidations.*') ? 'active' : '' }}" href="{{ route('import-liquidations.index') }}"><i class="bi bi-calculator"></i> Liquidación importación</a></li>
+                @if($user->rol === 'admin')
+                    <li><a class="nav-link {{ request()->routeIs('payment-supports.*') ? 'active' : '' }}" href="{{ route('payment-supports.index') }}"><i class="bi bi-paperclip"></i> Soportes de pago</a></li>
+                @endif
             @endif
             @if($user && ($user->rol === 'admin' || \App\Models\Mailbox::query()->visibleTo($user)->exists()))
                 <li><a class="nav-link {{ request()->routeIs('mail.*', 'mailboxes.*') ? 'active' : '' }}" href="{{ route('mail.index') }}"><i class="bi bi-envelope"></i> Correo</a></li>

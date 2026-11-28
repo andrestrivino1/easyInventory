@@ -69,9 +69,20 @@ Route::middleware(['auth'])->group(function () {
     $liquidation = \App\Http\Controllers\ImportLiquidationController::class;
     Route::get('import-liquidations', [$liquidation, 'index'])->name('import-liquidations.index');
     // {number}: liquidación de la subpartida (1 por defecto).
+    Route::post('imports/{id}/liquidacion/{number}/actualizar', [$liquidation, 'refresh'])->where('number', '[1-9]')->name('import-liquidations.refresh');
     Route::get('imports/{id}/liquidacion/pdf/{number?}', [$liquidation, 'pdf'])->where('number', '[1-9]')->name('import-liquidations.pdf');
     Route::get('imports/{id}/liquidacion/{number?}', [$liquidation, 'edit'])->where('number', '[1-9]')->name('import-liquidations.edit');
     Route::put('imports/{id}/liquidacion/{number?}', [$liquidation, 'update'])->where('number', '[1-9]')->name('import-liquidations.update');
+});
+
+// SOPORTES DE PAGO de las liquidaciones de importación (admin y asistente contable suben; import_viewer ve)
+Route::middleware(['auth'])->prefix('soportes-pago')->name('payment-supports.')->group(function () {
+    $supports = \App\Http\Controllers\PaymentSupportController::class;
+    Route::get('/', [$supports, 'index'])->name('index');
+    Route::get('liquidacion/{liquidation}', [$supports, 'show'])->name('show');
+    Route::post('liquidacion/{liquidation}', [$supports, 'store'])->name('store');
+    Route::get('archivo/{attachment}', [$supports, 'download'])->name('download');
+    Route::delete('archivo/{attachment}', [$supports, 'destroy'])->name('destroy');
 });
 
 // CORREO → BUZONES: registro y asignación de buzones (spec 011; solo admin)

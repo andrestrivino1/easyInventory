@@ -151,3 +151,10 @@ description: "Task list for Importaciones por producto, bodegas y Liquidación d
 - T028: `containers.reference` es único, así que la segunda bodega recibe `MSKU123 (Nombre bodega)`.
 - Segunda revisión (T042–T055): las liquidaciones guardadas antes conservan su estado "Liquidada" si todo va a la Liquidación 1 y los contenedores son completos (huella anterior aceptada). Error previo encontrado: crear una importación sin fecha de salida da 500 (la validación la permite vacía y la columna `departure_date` no acepta NULL).
 - Despliegue 2026-11-27: el FTP de GoDaddy cortó la conexión a mitad del primer despliegue; se completó por SSH (archivo del commit 2f820b7, composer, 11 migraciones). `public/index.php` tenía la regla de subcarpeta solo para vidriosjyp.com y producción es vidriosjyp.com.co (404): corregido. El flujo de GitHub pasa a rsync por SSH. Falta `php artisan itr:sync-from-imports` (T015).
+
+## Phase 10: Ajustes de Pablo del 28-nov
+
+- [X] T059 Liquidaciones ligadas a la importación: `ImportLiquidationSync` las crea al guardar la importación (Liquidación 1/2/3 según las referencias) y al abrirlas; nunca borra ni toca costos.
+- [X] T060 Bug VJP26-058 (metros): los metros se copiaban del producto al guardar la importación. Ahora la liquidación usa `currentSquareMeters()` (producto actual) y al editar un producto se recalculan sus referencias. Botón "Actualizar desde la importación".
+- [X] T061 Soportes de pago: tabla `import_liquidation_attachments`, módulo `soportes-pago` (admin y asistente contable suben; import_viewer ve), sección en la liquidación, lista en el PDF y "PDF con soportes" (une PDF y fotos).
+- [X] T062 Pruebas `tests/Feature/ImportLiquidationSyncTest.php` (3) y consecutivo del DO con cambio de año en `DoCodeConsecutiveTest`.
