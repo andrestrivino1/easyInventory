@@ -94,7 +94,7 @@ class StockController extends Controller
             ->get();
 
         // Obtener contenedores (solo bodegas que reciben contenedores tienen contenedores)
-        $bodegasQueRecibenContenedores = Warehouse::getBodegasQueRecibenContenedores();
+        $bodegasQueRecibenContenedores = $this->bodegasQueRecibenContenedores();
 
         // Calcular stock por bodega para cada producto
         $productosStockPorBodega = $this->calcularStockPorBodega($allProducts, $selectedWarehouseId);
@@ -163,16 +163,7 @@ class StockController extends Controller
             $originalProduct = $allProducts->firstWhere('id', $productGroup->id);
             if ($originalProduct) {
                 // Descontar salidas de esta bodega para este producto (se descuentan del total, no por contenedor)
-                $salidas = Salida::where('warehouse_id', $productGroup->container_warehouse_id)
-                    ->whereHas('products', function ($query) use ($originalProduct) {
-                        $query->where('products.id', $originalProduct->id);
-                    })
-                    ->with([
-                        'products' => function ($query) use ($originalProduct) {
-                            $query->where('products.id', $originalProduct->id)->withPivot('quantity');
-                        }
-                    ])
-                    ->get();
+                $salidas = $this->salidasWithProduct((int) $productGroup->container_warehouse_id, (int) $originalProduct->id);
 
                 $salidasDescontadas = 0;
                 foreach ($salidas as $salida) {
@@ -432,7 +423,7 @@ class StockController extends Controller
 
         $salidas = $salidasQuery->orderByDesc('fecha')->get();
 
-        $bodegasQueRecibenContenedores = Warehouse::getBodegasQueRecibenContenedores();
+        $bodegasQueRecibenContenedores = $this->bodegasQueRecibenContenedores();
 
         // Paginación manual para productos (ya que es una colección procesada, no un query builder)
         $productsPerPage = 10;
@@ -602,7 +593,7 @@ class StockController extends Controller
             ->get();
 
         // Obtener contenedores (solo bodegas que reciben contenedores tienen contenedores)
-        $bodegasQueRecibenContenedores = Warehouse::getBodegasQueRecibenContenedores();
+        $bodegasQueRecibenContenedores = $this->bodegasQueRecibenContenedores();
 
         // Calcular stock por bodega para cada producto
         $productosStockPorBodega = $this->calcularStockPorBodega($allProducts, $selectedWarehouseId);
@@ -673,16 +664,7 @@ class StockController extends Controller
             $originalProduct = $allProducts->firstWhere('id', $productGroup->id);
             if ($originalProduct) {
                 // Descontar salidas de esta bodega para este producto (se descuentan del total, no por contenedor)
-                $salidas = Salida::where('warehouse_id', $productGroup->container_warehouse_id)
-                    ->whereHas('products', function ($query) use ($originalProduct) {
-                        $query->where('products.id', $originalProduct->id);
-                    })
-                    ->with([
-                        'products' => function ($query) use ($originalProduct) {
-                            $query->where('products.id', $originalProduct->id)->withPivot('quantity');
-                        }
-                    ])
-                    ->get();
+                $salidas = $this->salidasWithProduct((int) $productGroup->container_warehouse_id, (int) $originalProduct->id);
 
                 $salidasDescontadas = 0;
                 foreach ($salidas as $salida) {
@@ -826,7 +808,7 @@ class StockController extends Controller
                 ->get();
         }
 
-        $bodegasQueRecibenContenedores = Warehouse::getBodegasQueRecibenContenedores();
+        $bodegasQueRecibenContenedores = $this->bodegasQueRecibenContenedores();
         return compact('warehouses', 'products', 'containers', 'transferOrders', 'salidas', 'selectedWarehouseId', 'bodegasQueRecibenContenedores', 'productosCantidadesPorContenedor', 'productosContenedoresOrigen', 'productosStockPorBodega');
     }
 
@@ -871,7 +853,7 @@ class StockController extends Controller
             // 1. Obtener contenedores relacionados directamente (tabla container_product)
             // Solo para bodegas que reciben contenedores, buscar en container_product
             // Para bodegas que NO reciben contenedores, los contenedores vienen de transferencias recibidas (se procesan en el punto 2)
-            if (!$selectedWarehouseId || in_array($selectedWarehouseId, Warehouse::getBodegasQueRecibenContenedores())) {
+            if (!$selectedWarehouseId || in_array($selectedWarehouseId, $this->bodegasQueRecibenContenedores())) {
                 // Solo para bodegas que reciben contenedores o si no hay bodega seleccionada, buscar en container_product
                 $containerProductQuery = DB::table('container_product')
                     ->where('product_id', $producto->id);
@@ -928,7 +910,7 @@ class StockController extends Controller
             // Para bodegas que reciben contenedores, solo mostramos las cajas que quedan en el contenedor (ya descontadas)
             // Para otras bodegas, mostramos las cantidades recibidas por transferencia
             // Solo si hay una bodega seleccionada y esa bodega NO recibe contenedores
-            if ($selectedWarehouseId && !in_array($selectedWarehouseId, Warehouse::getBodegasQueRecibenContenedores())) {
+            if ($selectedWarehouseId && !in_array($selectedWarehouseId, $this->bodegasQueRecibenContenedores())) {
                 $receivedTransfers = $allReceivedTransfers->filter(function ($transfer) use ($producto, $selectedWarehouseId) {
                     if ($transfer->warehouse_to_id != $selectedWarehouseId) {
                         return false;
@@ -1071,18 +1053,8 @@ class StockController extends Controller
 
             // FIX: Descontar transferencias salientes (en tránsito o recibidas) para bodegas que NO reciben contenedores
             // Esto es crucial para bodegas como Girardot (18) que reciben stock por traslados y luego lo envían
-            if ($selectedWarehouseId && !in_array($selectedWarehouseId, Warehouse::getBodegasQueRecibenContenedores())) {
-                $outgoingTransfers = TransferOrder::whereIn('status', ['en_transito', 'recibido'])
-                    ->where('warehouse_from_id', $selectedWarehouseId)
-                    ->whereHas('products', function ($query) use ($producto) {
-                        $query->where('products.id', $producto->id);
-                    })
-                    ->with([
-                        'products' => function ($query) use ($producto) {
-                            $query->where('products.id', $producto->id)->withPivot('quantity', 'container_id', 'sheets_per_box');
-                        }
-                    ])
-                    ->get();
+            if ($selectedWarehouseId && !in_array($selectedWarehouseId, $this->bodegasQueRecibenContenedores())) {
+                $outgoingTransfers = $this->outgoingTransfersWithProduct((int) $selectedWarehouseId, (int) $producto->id);
 
                 foreach ($outgoingTransfers as $transfer) {
                     foreach ($transfer->products as $productInTransfer) {
@@ -1112,16 +1084,7 @@ class StockController extends Controller
                 }
 
                 // 3. Descontar Salidas (Ventas)
-                $salidas = Salida::where('warehouse_id', $selectedWarehouseId)
-                    ->whereHas('products', function ($query) use ($producto) {
-                        $query->where('products.id', $producto->id);
-                    })
-                    ->with([
-                        'products' => function ($query) use ($producto) {
-                            $query->where('products.id', $producto->id)->withPivot('quantity', 'container_id');
-                        }
-                    ])
-                    ->get();
+                $salidas = $this->salidasWithProduct((int) $selectedWarehouseId, (int) $producto->id);
 
                 foreach ($salidas as $salida) {
                     foreach ($salida->products as $productInSalida) {
@@ -1377,7 +1340,7 @@ class StockController extends Controller
         </table>';
 
         // Sección de Contenedores
-        $bodegasQueRecibenContenedores = Warehouse::getBodegasQueRecibenContenedores();
+        $bodegasQueRecibenContenedores = $this->bodegasQueRecibenContenedores();
         if (!$selectedWarehouseId || in_array($selectedWarehouseId, $bodegasQueRecibenContenedores)) {
             $html .= '<div class="section-title">SECCIÓN: CONTENEDORES</div>
             <table>
@@ -1830,7 +1793,7 @@ class StockController extends Controller
     private function calcularStockPorBodega($products, $selectedWarehouseId = null)
     {
         $resultado = collect();
-        $bodegasQueRecibenContenedores = Warehouse::getBodegasQueRecibenContenedores();
+        $bodegasQueRecibenContenedores = $this->bodegasQueRecibenContenedores();
 
         // Obtener todas las transferencias recibidas
         $receivedTransfers = TransferOrder::where('status', 'recibido')
@@ -1925,16 +1888,7 @@ class StockController extends Controller
                 }
 
                 // Descontar salidas
-                $salidas = Salida::where('warehouse_id', $warehouse->id)
-                    ->whereHas('products', function ($query) use ($product) {
-                        $query->where('products.id', $product->id);
-                    })
-                    ->with([
-                        'products' => function ($query) use ($product) {
-                            $query->where('products.id', $product->id)->withPivot('quantity');
-                        }
-                    ])
-                    ->get();
+                $salidas = $this->salidasWithProduct((int) $warehouse->id, (int) $product->id);
 
                 foreach ($salidas as $salida) {
                     foreach ($salida->products as $productInSalida) {
@@ -1954,17 +1908,7 @@ class StockController extends Controller
                 // Restarlas aquí de nuevo las contaba dos veces y dejaba el stock
                 // por debajo del real.
                 if (! in_array($warehouse->id, $bodegasQueRecibenContenedores)) {
-                    $transfersInTransit = TransferOrder::whereIn('status', ['en_transito', 'recibido'])
-                        ->where('warehouse_from_id', $warehouse->id)
-                        ->whereHas('products', function ($query) use ($product) {
-                            $query->where('products.id', $product->id);
-                        })
-                        ->with([
-                            'products' => function ($query) use ($product) {
-                                $query->where('products.id', $product->id)->withPivot('quantity', 'sheets_per_box');
-                            }
-                        ])
-                        ->get();
+                    $transfersInTransit = $this->outgoingTransfersWithProduct((int) $warehouse->id, (int) $product->id);
 
                     foreach ($transfersInTransit as $transfer) {
                         foreach ($transfer->products as $productInTransfer) {
@@ -1990,5 +1934,57 @@ class StockController extends Controller
         }
 
         return $resultado;
+    }
+    /** Salidas ya cargadas por bodega (una consulta por bodega y petición). */
+    private array $salidasPorBodega = [];
+
+    /** Transferencias salientes (en tránsito o recibidas) ya cargadas por bodega. */
+    private array $transferenciasSalientesPorBodega = [];
+
+    /**
+     * Salidas de la bodega que incluyen el producto, con solo ese producto (y su
+     * pivote) en la relación `products`: la misma forma que la consulta por
+     * producto que había antes, pero consultando la bodega una sola vez.
+     */
+    private function salidasWithProduct(int $warehouseId, int $productId)
+    {
+        $all = $this->salidasPorBodega[$warehouseId] ??= Salida::where('warehouse_id', $warehouseId)
+            ->with(['products' => fn ($query) => $query->withPivot('quantity', 'container_id')])
+            ->get();
+
+        return $this->onlyProduct($all, $productId);
+    }
+
+    /** Igual que salidasWithProduct, para transferencias salientes en tránsito o recibidas. */
+    private function outgoingTransfersWithProduct(int $warehouseId, int $productId)
+    {
+        $all = $this->transferenciasSalientesPorBodega[$warehouseId] ??= TransferOrder::whereIn('status', ['en_transito', 'recibido'])
+            ->where('warehouse_from_id', $warehouseId)
+            ->with(['products' => fn ($query) => $query->withPivot('quantity', 'container_id', 'sheets_per_box')])
+            ->get();
+
+        return $this->onlyProduct($all, $productId);
+    }
+
+    /** Copias de los documentos que traen el producto, dejando en `products` solo ese producto. */
+    private function onlyProduct($documents, int $productId)
+    {
+        return $documents->map(function ($document) use ($productId) {
+            $products = $document->products->where('id', $productId)->values();
+            if ($products->isEmpty()) {
+                return null;
+            }
+            $copy = clone $document;
+            $copy->setRelation('products', $products);
+
+            return $copy;
+        })->filter()->values();
+    }
+    /** Bodegas que reciben contenedores; se consulta una vez por petición (antes, una vez por producto). */
+    private ?array $bodegasRecibenCache = null;
+
+    private function bodegasQueRecibenContenedores(): array
+    {
+        return $this->bodegasRecibenCache ??= Warehouse::getBodegasQueRecibenContenedores();
     }
 }
