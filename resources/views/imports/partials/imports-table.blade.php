@@ -34,6 +34,23 @@
     .imp-files { display: flex; flex-wrap: wrap; gap: 6px; }
     .imp-files a { background: var(--ei-primary-soft); color: var(--ei-primary); border-radius: 6px; padding: 3px 9px; font-size: 12px; text-decoration: none; }
     .imp-files a:hover { background: #d6e4f8; }
+    /* Contenedores en una línea; el detalle va en la fila desplegable. */
+    .imp-container-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; line-height: 1.35; }
+    .imp-container-label { font-weight: 600; color: var(--ei-text); }
+    .imp-container-meta { color: var(--ei-text-soft); white-space: nowrap; }
+    .imp-container-pending { background: #ffc107; color: #212529; border-radius: 4px; padding: 0 6px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .imp-containers-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 20px; }
+    .imp-credit-inline { display: none; margin-top: 6px; }
+    #imports-table { min-width: 860px; } /* si no cabe, se desplaza hacia el lado en vez de aplastarse */
+    #imports-table .ei-actions { flex-wrap: nowrap; }
+    /* Laptops: el crédito entra en la columna Estado y los botones quedan solo con ícono. */
+    @media (max-width: 1440px) {
+        #imports-table .imp-col-credit { display: none; }
+        #imports-table .imp-credit-inline { display: block; }
+        #imports-table .imp-btn-text { display: none; }
+        #imports-table .ei-actions .ei-btn { padding-left: 10px; padding-right: 10px; }
+        #imports-table td, #imports-table th { padding-left: 10px; padding-right: 10px; }
+    }
 </style>
 
 <div class="ei-card">
@@ -46,7 +63,7 @@
                     <th>Proveedor</th>
                     <th>Llegada</th>
                     <th>Estado</th>
-                    @if($showCredit)<th>Crédito</th>@endif
+                    @if($showCredit)<th class="imp-col-credit">Crédito</th>@endif
                     <th>Contenedores</th>
                     <th style="text-align:right;">Acciones</th>
                 </tr>
@@ -166,6 +183,9 @@
                         @if($import->delivered_to_transport_at)
                             <div class="ei-cell-sub" style="margin-top:4px;"><i class="bi bi-truck"></i> Entregada a transporte</div>
                         @endif
+                        @if($showCredit)
+                            <div class="imp-credit-inline">@include('imports.partials.credit-info')</div>
+                        @endif
                         @if($showLiquidation && $liquidationStatus === 'liquidada')
                             <div class="ei-cell-sub" style="margin-top:4px; color:var(--ei-success);"><i class="bi bi-calculator"></i> Liquidada</div>
                         @elseif($showLiquidation && $liquidationStatus === 'cambio')
@@ -173,26 +193,13 @@
                         @endif
                     </td>
                     @if($showCredit)
-                        <td class="ei-nowrap">
-                            @if($import->credit_time)
-                                <div class="ei-cell-main">{{ $import->credit_time }} {{ __('common.dias') }}</div>
-                                @if($import->credit_paid)
-                                    <span class="ei-badge ei-badge-success">✓ Pagado</span>
-                                @elseif($import->isCreditExpired())
-                                    <span class="ei-badge ei-badge-danger">{{ __('common.credito_vencido') }} ({{ abs($import->getDaysUntilCreditExpiration()) }} {{ __('common.dias') }})</span>
-                                @elseif($import->isCreditExpiringSoon())
-                                    <span class="ei-badge ei-badge-warning">{{ __('common.credito_por_vencer') }} ({{ $import->getDaysUntilCreditExpiration() }} {{ __('common.dias') }})</span>
-                                @elseif($import->getCreditExpirationDate())
-                                    <div class="ei-cell-sub">{{ __('common.vencimiento') }}: {{ $import->getCreditExpirationDate()->format('d/m/Y') }}</div>
-                                @endif
-                            @else
-                                <span class="ei-cell-sub">{{ __('common.sin_credito') }}</span>
-                            @endif
+                        <td class="ei-nowrap imp-col-credit">
+            @include('imports.partials.credit-info')
                         </td>
                     @endif
-                    <td style="min-width:200px; max-width:300px;">
+                    <td style="min-width:170px; max-width:260px;">
                         @forelse($import->containers as $container)
-                            <div style="margin-bottom:4px;">@include('imports.partials.container-summary')</div>
+                            <div style="margin-bottom:4px;">@include('imports.partials.container-summary', ['compact' => true])</div>
                         @empty
                             <span class="ei-cell-sub">Sin contenedores</span>
                         @endforelse
@@ -201,25 +208,25 @@
                         <div class="ei-actions">
                             @switch($primary)
                                 @case('liquidate')
-                                    <a href="{{ route('import-liquidations.edit', [$import->id, $firstPendingLiquidation]) }}" class="ei-btn ei-btn-primary ei-btn-sm"><i class="bi bi-calculator"></i> {{ $liquidationStatus === 'cambio' ? 'Revisar liquidación' : 'Liquidar' }}</a>
+                                    <a href="{{ route('import-liquidations.edit', [$import->id, $firstPendingLiquidation]) }}" class="ei-btn ei-btn-primary ei-btn-sm" title="Liquidación de la importación"><i class="bi bi-calculator"></i> <span class="imp-btn-text">{{ $liquidationStatus === 'cambio' ? 'Revisar liquidación' : 'Liquidar' }}</span></a>
                                     @break
                                 @case('view-liquidation')
-                                    <a href="{{ route('import-liquidations.edit', $import->id) }}" class="ei-btn ei-btn-secondary ei-btn-sm"><i class="bi bi-calculator"></i> Liquidación</a>
+                                    <a href="{{ route('import-liquidations.edit', $import->id) }}" class="ei-btn ei-btn-secondary ei-btn-sm" title="Ver liquidación"><i class="bi bi-calculator"></i> <span class="imp-btn-text">Liquidación</span></a>
                                     @break
                                 @case('confirm')
                                     <form action="{{ route('imports.admin-confirm', $import->id) }}" method="POST" class="admin-confirm-form" data-do-code="{{ $import->do_code }}">
                                         @csrf
-                                        <button type="submit" class="ei-btn ei-btn-primary ei-btn-sm" title="Confirmar importación (irá al final del listado)"><i class="bi bi-check-circle"></i> Confirmar</button>
+                                        <button type="submit" class="ei-btn ei-btn-primary ei-btn-sm" title="Confirmar importación (irá al final del listado)"><i class="bi bi-check-circle"></i> <span class="imp-btn-text">Confirmar</span></button>
                                     </form>
                                     @break
                                 @case('arrival')
-                                    <button type="button" class="ei-btn ei-btn-primary ei-btn-sm" onclick="openUpdateModal({{ $import->id }}, '{{ $import->do_code }}')"><i class="bi bi-box-arrow-in-down"></i> Confirmar arribo</button>
+                                    <button type="button" class="ei-btn ei-btn-primary ei-btn-sm" title="Confirmar arribo" onclick="openUpdateModal({{ $import->id }}, '{{ $import->do_code }}')"><i class="bi bi-box-arrow-in-down"></i> <span class="imp-btn-text">Confirmar arribo</span></button>
                                     @break
                                 @case('deliver')
-                                    <button type="button" class="ei-btn ei-btn-primary ei-btn-sm" onclick="openDeliverTransportModal({{ $import->id }}, '{{ $import->do_code }}')"><i class="bi bi-truck"></i> Entregado a transporte</button>
+                                    <button type="button" class="ei-btn ei-btn-primary ei-btn-sm" title="Entregado a transporte" onclick="openDeliverTransportModal({{ $import->id }}, '{{ $import->do_code }}')"><i class="bi bi-truck"></i> <span class="imp-btn-text">Entregado a transporte</span></button>
                                     @break
                                 @case('edit')
-                                    <a href="{{ route('imports.edit', $import->id) }}" class="ei-btn ei-btn-secondary ei-btn-sm"><i class="bi bi-pencil"></i> {{ __('common.editar') }}</a>
+                                    <a href="{{ route('imports.edit', $import->id) }}" class="ei-btn ei-btn-secondary ei-btn-sm" title="Editar"><i class="bi bi-pencil"></i> <span class="imp-btn-text">{{ __('common.editar') }}</span></a>
                                     @break
                             @endswitch
 
@@ -293,6 +300,15 @@
                             <div><dt>Creada</dt><dd>{{ $import->created_at ? $import->created_at->format('d/m/Y H:i') : '—' }}</dd></div>
                             <div><dt>Avance del tránsito</dt><dd>{{ round($progress) }}%</dd></div>
                         </dl>
+
+                        @if($import->containers->isNotEmpty())
+                            <h6>Contenedores</h6>
+                            <div class="imp-containers-detail" style="margin-bottom:12px;">
+                                @foreach($import->containers as $container)
+                                    <div>@include('imports.partials.container-summary', ['compact' => false])</div>
+                                @endforeach
+                            </div>
+                        @endif
 
                         @if($documents)
                             <h6>Documentos</h6>
