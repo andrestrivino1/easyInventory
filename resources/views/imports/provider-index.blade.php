@@ -33,7 +33,7 @@
         font-size: 12px;
     }
     .imports-table th {
-        background: #0066cc;
+        background: var(--ei-primary);
         color: white;
         text-align: left;
         padding: 10px 8px;
@@ -141,7 +141,7 @@
         color: white;
     }
     .btn-download {
-        background: #0d6efd;
+        background: var(--ei-primary);
         color: white;
     }
     .status-badge {
@@ -293,263 +293,22 @@
         </script>
         @endif
 
-        <div class="d-flex justify-content-end align-items-center mb-3">
-            <a href="{{ route('imports.create') }}" class="btn btn-primary rounded-pill px-4" style="font-weight:500;"><i class="bi bi-plus-circle me-2"></i>{{ __('common.nueva_importacion') }}</a>
-        </div>
+        <x-page-header title="{{ __('common.mis_importaciones') }}">
+            <a href="{{ route('imports.create') }}" class="ei-btn ei-btn-primary"><i class="bi bi-plus-lg"></i> {{ __('common.nueva_importacion') }}</a>
+        </x-page-header>
 
-        <h2 class="mb-4 text-center" style="color:#333;font-weight:bold">{{ __('common.mis_importaciones') }}</h2>
-        
-        <!-- Campo de búsqueda -->
-        <div class="mb-4" style="max-width: 400px; margin: 0 auto 24px; text-align: center;">
-            <div style="position: relative; width: 100%;">
-                <input type="text" id="search-imports" class="form-control" placeholder="{{ __('common.buscar_importaciones') }}" style="padding-left: 40px; border-radius: 25px; border: 2px solid #e0e0e0; width: 100%;">
-                <i class="bi bi-search" style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #999; font-size: 16px; pointer-events: none;"></i>
+        <div class="ei-card ei-toolbar">
+            <div class="ei-field ei-grow" style="max-width:420px;">
+                <div class="ei-search">
+                    <i class="bi bi-search"></i>
+                    <input type="text" id="search-imports" class="ei-input" placeholder="{{ __('common.buscar_importaciones') }}">
+                </div>
             </div>
         </div>
-        
-        <div class="table-wrapper">
-        <table class="imports-table" id="imports-table">
-            <thead>
-                <tr>
-                    <th>{{ __('common.do_code') }}</th>
-                    <th>{{ __('common.numero_comercial_invoice') }}</th>
-                    <th>{{ __('common.numero_proforma_invoice') }}</th>
-                    <th>{{ __('common.numero_bill_of_lading') }}</th>
-                    <th>{{ __('common.origen') }}</th>
-                    <th>{{ __('common.destino') }}</th>
-                    <th>{{ __('common.fecha_salida_table') }}</th>
-                    <th>{{ __('common.fecha_llegada_table') }}</th>
-                    <th>Fecha Creación</th>
-                    <th>{{ __('common.naviera_agente') }}</th>
-                    <th>{{ __('common.dias_libres_destino') }}</th>
-                    <th>{{ __('common.estado') }}</th>
-                    <th>{{ __('common.creditos') }}</th>
-                    <th>{{ __('common.archivos') }}</th>
-                    <th>{{ __('common.acciones') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-            @forelse($imports as $import)
-                @php
-                    $departureDate = \Carbon\Carbon::parse($import->departure_date);
-                    $arrivalDate = $import->arrival_date ? \Carbon\Carbon::parse($import->arrival_date) : null;
-                    $today = \Carbon\Carbon::now();
-                    $progress = 0;
-                    $progressText = '0%';
-                    
-                    if ($arrivalDate) {
-                        $totalDays = $departureDate->diffInDays($arrivalDate);
-                        if ($totalDays > 0) {
-                            $elapsedDays = $departureDate->diffInDays($today);
-                            if ($elapsedDays < 0) {
-                                $progress = 0;
-                                $progressText = 'No iniciado';
-                            } elseif ($elapsedDays >= $totalDays) {
-                                $progress = 100;
-                                $progressText = '100% - ' . __('common.completado');
-                            } else {
-                                $progress = ($elapsedDays / $totalDays) * 100;
-                                $progressText = round($progress) . '%';
-                            }
-                        }
-                    }
-                @endphp
-                <tr>
-                <td><strong>{{ $import->do_code }}</strong></td>
-                <td style="word-break: break-word;">
-                    @php
-                        $invoice = $import->commercial_invoice_number ?? $import->product_name ?? '-';
-                        echo strlen($invoice) > 15 ? substr($invoice, 0, 12) . '...' : $invoice;
-                    @endphp
-                </td>
-                <td style="word-break: break-word;">
-                    @php
-                        $proforma = $import->proforma_invoice_number ?? '-';
-                        echo strlen($proforma) > 15 ? substr($proforma, 0, 12) . '...' : $proforma;
-                    @endphp
-                </td>
-                <td style="word-break: break-word;">
-                    @php
-                        $bl = $import->bl_number ?? '-';
-                        echo strlen($bl) > 15 ? substr($bl, 0, 12) . '...' : $bl;
-                    @endphp
-                </td>
-                <td>{{ $import->origin ?? '-' }}</td>
-                <td>{{ $import->destination ?? __('common.colombia') }}</td>
-                <td style="white-space: nowrap;">{{ $import->departure_date ? $departureDate->format('d/m/Y') : '-' }}</td>
-                <td style="white-space: nowrap;">{{ $import->arrival_date ? $arrivalDate->format('d/m/Y') : '-' }}</td>
-                <td style="white-space: nowrap; font-size: 10px;">{{ $import->created_at ? $import->created_at->format('d/m/Y H:i') : '-' }}</td>
-                <td style="word-break: break-word;">
-                    @php
-                        $naviera = $import->shipping_company ?? '-';
-                        echo strlen($naviera) > 15 ? substr($naviera, 0, 12) . '...' : $naviera;
-                    @endphp
-                </td>
-                    <td>{{ $import->free_days_at_dest ?? '-' }}</td>
-                    <td>
-                        <div>
-                            @if($import->status === 'pending')
-                                <span class="status-badge status-pending">{{ __('common.pendiente') }}</span>
-                            @elseif($import->status === 'completed')
-                                <span class="status-badge status-completed">{{ __('common.completado') }}</span>
-                            @elseif($import->status === 'in_transit')
-                                <span class="status-badge status-in-transit">{{ __('common.en_transito') }}</span>
-                            @elseif($import->status === 'recibido')
-                                <span class="status-badge" style="background: #17a2b8; color: white;">Arribo Confirmado</span>
-                            @elseif($import->status === 'pendiente_por_confirmar')
-                                <span class="status-badge" style="background: #ff9800; color: white;">Pendiente por confirmar</span>
-                            @else
-                                <span class="status-badge">{{ ucfirst($import->status) }}</span>
-                            @endif
-                        </div>
-                        @if($arrivalDate)
-                        <div class="progress-container">
-                            <div class="progress-bar-wrapper">
-                                <div class="progress-bar-fill" style="width: {{ min($progress, 100) }}%;">
-                                    {{ $progressText }}
-                                </div>
-                            </div>
-                        </div>
-                        @endif
-                    </td>
-                    <td>
-                        @if($import->credit_time)
-                            <strong style="color: #198754;">{{ $import->credit_time }} {{ __('common.dias') }}</strong>
-                            @php
-                                $creditExpiration = $import->getCreditExpirationDate();
-                                $daysUntilExpiration = $import->getDaysUntilCreditExpiration();
-                                $isExpired = $import->isCreditExpired();
-                                $isExpiringSoon = $import->isCreditExpiringSoon();
-                            @endphp
-                            @if($creditExpiration)
-                                <div style="margin-top: 4px; font-size: 11px;">
-                                    @if($isExpired)
-                                        <span style="background: #dc3545; color: white; padding: 2px 8px; border-radius: 4px; display: inline-block; font-weight: 600;">
-                                            ⚠️ {{ __('common.credito_vencido') }} ({{ abs($daysUntilExpiration) }} {{ __('common.dias') }})
-                                        </span>
-                                    @elseif($isExpiringSoon)
-                                        <span style="background: #ffc107; color: #212529; padding: 2px 8px; border-radius: 4px; display: inline-block; font-weight: 600;">
-                                            ⚠️ {{ __('common.credito_por_vencer') }} ({{ $daysUntilExpiration }} {{ __('common.dias') }})
-                                        </span>
-                                    @else
-                                        <span style="color: #666; font-size: 10px;">
-                                            {{ __('common.vencimiento') }}: {{ $creditExpiration->format('d/m/Y') }}
-                                        </span>
-                                    @endif
-                                </div>
-                            @endif
-                        @else
-                            <span style="color: #999; font-style: italic;">{{ __('common.sin_credito') }}</span>
-                        @endif
-                    </td>
-                    <td>
-                        <div class="files-container">
-                            @php
-                                $hasContainers = $import->containers && $import->containers->count() > 0;
-                                $hasDocuments = $import->proforma_pdf || $import->proforma_invoice_low_pdf || 
-                                             $import->invoice_pdf || $import->commercial_invoice_low_pdf || 
-                                             $import->packing_list_pdf || $import->bl_pdf || $import->apostillamiento_pdf ||
-                                             $import->other_documents_pdf;
-                            @endphp
-                            
-                            @if($hasContainers)
-                                <div class="files-section">
-                                    <div class="files-section-title">{{ __('common.contenedores_label') }}</div>
-                                    @foreach($import->containers as $container)
-                                        <div class="container-files">
-                                            <div class="container-ref">{{ $container->reference }}</div>
-                                            <div class="files-grid">
-                                                @if($container->pdf_path)
-                                                    <a href="{{ route('imports.view', [$import->id, 'container_'.$container->id.'_pdf']) }}" target="_blank" class="file-viewer" title="{{ __('common.pdf_informacion_contenedor') }}">
-                                                        <i class="bi bi-file-pdf"></i> {{ __('common.info_pdf') }}
-                                                    </a>
-                                                @endif
-                                                @if($container->image_pdf_path)
-                                                    <a href="{{ route('imports.view', [$import->id, 'container_'.$container->id.'_image_pdf']) }}" target="_blank" class="file-viewer" title="{{ __('common.pdf_imagenes_contenedor') }}">
-                                                        <i class="bi bi-file-pdf"></i> {{ __('common.imagenes_pdf') }}
-                                                    </a>
-                                                @endif
-                                            </div>
-                                        </div>
-                                    @endforeach
-                                </div>
-                            @endif
-                            
-                            @if($hasDocuments)
-                                <div class="files-section documents-section">
-                                    <div class="files-section-title">{{ __('common.documentos_label') }}</div>
-                                    <div class="files-grid">
-                                        @if($import->proforma_pdf)
-                                            <a href="{{ route('imports.view', [$import->id, 'proforma_pdf']) }}" target="_blank" class="file-viewer" title="{{ __('common.proforma_pdf') }}">
-                                                <i class="bi bi-file-pdf"></i> {{ __('common.proforma') }}
-                                            </a>
-                                        @endif
-                                        @if($import->proforma_invoice_low_pdf)
-                                            <a href="{{ route('imports.view', [$import->id, 'proforma_invoice_low_pdf']) }}" target="_blank" class="file-viewer" title="{{ __('common.proforma_invoice_low_pdf') }}">
-                                                <i class="bi bi-file-pdf"></i> {{ __('common.proforma_low') }}
-                                            </a>
-                                        @endif
-                                        @if($import->invoice_pdf)
-                                            <a href="{{ route('imports.view', [$import->id, 'invoice_pdf']) }}" target="_blank" class="file-viewer" title="{{ __('common.comercial_invoice_pdf') }}">
-                                                <i class="bi bi-file-pdf"></i> {{ __('common.invoice') }}
-                                            </a>
-                                        @endif
-                                        @if($import->commercial_invoice_low_pdf)
-                                            <a href="{{ route('imports.view', [$import->id, 'commercial_invoice_low_pdf']) }}" target="_blank" class="file-viewer" title="{{ __('common.commercial_invoice_low_pdf') }}">
-                                                <i class="bi bi-file-pdf"></i> {{ __('common.invoice_low') }}
-                                            </a>
-                                        @endif
-                                        @if($import->packing_list_pdf)
-                                            <a href="{{ route('imports.view', [$import->id, 'packing_list_pdf']) }}" target="_blank" class="file-viewer" title="{{ __('common.packing_list_pdf') }}">
-                                                <i class="bi bi-file-pdf"></i> {{ __('common.packing_list') }}
-                                            </a>
-                                        @endif
-                                        @if($import->bl_pdf)
-                                            <a href="{{ route('imports.view', [$import->id, 'bl_pdf']) }}" target="_blank" class="file-viewer" title="{{ __('common.bl_pdf') }}">
-                                                <i class="bi bi-file-pdf"></i> {{ __('common.bl') }}
-                                            </a>
-                                        @endif
-                                        @if($import->apostillamiento_pdf)
-                                            <a href="{{ route('imports.view', [$import->id, 'apostillamiento_pdf']) }}" target="_blank" class="file-viewer" title="{{ __('common.apostillamiento_pdf') }}">
-                                                <i class="bi bi-file-pdf"></i> {{ __('common.apostillamiento') }}
-                                            </a>
-                                        @endif
-                                        @if($import->other_documents_pdf)
-                                            <a href="{{ route('imports.view', [$import->id, 'other_documents_pdf']) }}" target="_blank" class="file-viewer" title="{{ __('common.otros_documentos_pdf') }}">
-                                                <i class="bi bi-file-pdf"></i> {{ __('common.otros') }}
-                                            </a>
-                                        @endif
-                                    </div>
-                                </div>
-                            @endif
-                            
-                            @if(!$hasContainers && !$hasDocuments)
-                                <span style="color: #999; font-size: 11px;">{{ __('common.sin_archivos') }}</span>
-                            @endif
-                        </div>
-                    </td>
-                    <td class="actions">
-                        <a href="{{ route('imports.edit', $import->id) }}" class="btn-edit">{{ __('common.editar') }}</a>
-                    </td>
-                </tr>
-            @empty
-                <tr>
-                    <td colspan="14" class="text-center text-muted py-5">
-                        <i class="bi bi-upload text-secondary" style="font-size:2.2em;"></i><br>
-                        <div class="mt-2">No hay importaciones registradas.</div>
-                    </td>
-                </tr>
-            @endforelse
-            </tbody>
-        </table>
-        </div>
-        
-        <!-- Paginación -->
-        @if(method_exists($imports, 'links'))
-        <div style="margin-top: 20px; display: flex; justify-content: center;">
-            {{ $imports->appends(request()->query())->links() }}
-        </div>
-        @endif
+
+        @include('imports.partials.alert-legend')
+        @include('imports.partials.imports-table')
+
     </div>
 </div>
 @endsection

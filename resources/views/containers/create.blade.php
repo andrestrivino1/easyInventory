@@ -57,7 +57,7 @@
         .form-container input:focus,
         .form-container textarea:focus,
         .form-container select:focus {
-            border-color: #4a8af4;
+            border-color: var(--ei-primary);
             outline: none;
             box-shadow: 0 0 4px rgba(74, 138, 244, 0.14);
             background: #fff;
@@ -72,7 +72,7 @@
         .btn-cancel {
             background: transparent;
             border: none;
-            color: #4a8af4;
+            color: var(--ei-primary);
             font-size: 15px;
             cursor: pointer;
             text-decoration: underline;
@@ -80,7 +80,7 @@
         }
 
         .btn-save {
-            background: #4a8af4;
+            background: var(--ei-primary);
             color: white;
             border: none;
             padding: 10px 18px;
@@ -91,7 +91,7 @@
         }
 
         .btn-save:hover {
-            background: #2f6fe0;
+            background: var(--ei-primary-hover);
         }
 
         .invalid-feedback {

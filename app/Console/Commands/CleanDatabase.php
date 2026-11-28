@@ -51,6 +51,7 @@ class CleanDatabase extends Command
                 'salidas',
                 'transfer_order_products',
                 'transfer_orders',
+                'import_container_allocations',
                 'container_product',
                 'containers',
                 'products',

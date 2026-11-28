@@ -204,6 +204,10 @@ class ProductController extends Controller
             return redirect()->route('products.index')->with('error', 'No puedes eliminar el producto porque está asociado a uno o más contenedores. Primero debes eliminarlo de los contenedores.');
         }
 
+        if (\App\Models\ImportContainerItem::where('product_id', $product->id)->exists()) {
+            return redirect()->route('products.index')->with('error', 'No puedes eliminar el producto porque aparece en los contenedores de una importación.');
+        }
+
         // Verificar si el producto tiene historial de transferencias recibidas
         // Un producto tiene transferencias recibidas si existe en transferencias con status 'recibido'
         // y el producto está en la bodega destino de esa transferencia

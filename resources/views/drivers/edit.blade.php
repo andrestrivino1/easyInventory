@@ -60,7 +60,7 @@
         .form-container input:focus,
         .form-container select:focus,
         .form-container textarea:focus {
-            border-color: #4a8af4;
+            border-color: var(--ei-primary);
             outline: none;
             box-shadow: 0 0 4px rgba(74, 138, 244, 0.14);
             background: #fff;
@@ -78,7 +78,7 @@
         .btn-cancel {
             background: transparent;
             border: none;
-            color: #4a8af4;
+            color: var(--ei-primary);
             font-size: 15px;
             cursor: pointer;
             text-decoration: underline;
@@ -88,7 +88,7 @@
         }
 
         .btn-save {
-            background: #4a8af4;
+            background: var(--ei-primary);
             color: white;
             border: none;
             padding: 10px 18px;
@@ -99,7 +99,7 @@
         }
 
         .btn-save:hover {
-            background: #2f6fe0;
+            background: var(--ei-primary-hover);
         }
 
         .invalid-feedback {
@@ -168,7 +168,7 @@
                 @if($driver->social_security_pdf)
                     <div style="margin-bottom: 8px;">
                         <a href="{{ route('drivers.social-security-pdf', $driver) }}" target="_blank"
-                            style="color: #4a8af4; text-decoration: underline;">
+                            style="color: var(--ei-primary); text-decoration: underline;">
                             <i class="bi bi-file-pdf"></i> Ver PDF actual
                         </a>
                     </div>

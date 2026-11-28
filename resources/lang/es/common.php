@@ -142,4 +142,34 @@ return [
     // Session Management
     'sesion_expirada' => 'Sesión Expirada',
     'aceptar' => 'Aceptar',
+
+    // Importaciones (009)
+    'numero_contenedor' => 'Número de contenedor',
+    'referencia_anterior' => 'Referencia (anterior)',
+    'agregar_referencia' => 'Agregar referencia',
+    'buscar_producto' => 'Buscar por código, nombre o medidas',
+    'cajas' => 'Cajas',
+    'laminas' => 'Láminas',
+    'laminas_por_caja' => 'Láminas por caja',
+    'total_cajas' => 'Total cajas',
+    'total_laminas' => 'Total láminas',
+    'pendiente_asignar_bodega' => 'Pendiente por asignar bodega',
+    'pendientes_bodega' => ':count contenedor(es) pendientes por asignar bodega',
+    'retiro_contenedor' => 'Retiro',
+    'vaciado_contenedor' => 'Vaciado',
+    'devolucion_contenedor' => 'Devolución',
+    'tiquete_retiro' => 'Tiquete retiro',
+    'tiquete_devolucion' => 'Tiquete devolución',
+    'fotos' => 'Fotos',
+    'alerta_naranja' => 'Llega en 10 días o menos',
+    'alerta_roja' => 'Llega en 5 días o menos, o vencida sin arribo',
+    'sin_resultados' => 'Sin resultados',
+    'escriba_para_filtrar' => 'Escriba más para filtrar',
+
+    // Acerca del sistema / crédito del desarrollador
+    'acerca_del_sistema' => 'Acerca del sistema',
+    'version' => 'Versión :version',
+    'cerrar' => 'Cerrar',
+    'desarrollado_por' => 'Desarrollado por',
+    'derechos_reservados' => '© :year ATRIO. Todos los derechos reservados.',
 ];

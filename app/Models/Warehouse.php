@@ -102,6 +102,19 @@ class Warehouse extends Model
     /**
      * Obtiene los IDs de todas las bodegas de Buenaventura
      */
+    /**
+     * Bodegas de clientes a las que se asignan contenedores importados (spec 009,
+     * US5b): las de Buenaventura, sin las que se llaman como una bodega de recepción.
+     */
+    public static function clientAllocationWarehouses()
+    {
+        $yards = array_map('mb_strtoupper', Import::RECEPTION_YARDS);
+
+        return static::getBodegasBuenaventura()
+            ->reject(fn ($w) => in_array(mb_strtoupper(trim($w->nombre)), $yards, true))
+            ->values();
+    }
+
     public static function getBodegasBuenaventuraIds()
     {
         return static::getBodegasBuenaventura()->pluck('id')->toArray();

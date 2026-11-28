@@ -1,84 +1,84 @@
 @extends('layouts.app')
 
-@php
-    $estadoBadge = [
-        'borrador' => 'bg-secondary',
-        'cerrada' => 'bg-success',
-        'anulada' => 'bg-danger',
-    ][$liq->estado] ?? 'bg-secondary';
-@endphp
-
 @section('content')
-<div class="container-fluid">
-    @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
+@include('partials.flash-toasts')
+@php
+    [$estadoLabel, $estadoTone] = [
+        'borrador' => ['Borrador', 'neutral'],
+        'cerrada' => ['Cerrada', 'success'],
+        'anulada' => ['Anulada', 'danger'],
+    ][$liq->estado] ?? [ucfirst($liq->estado), 'neutral'];
+    $money = fn ($v) => '$ ' . number_format($v ?? 0, 0, ',', '.');
+@endphp
+<div class="ei-page">
+    <div class="ei-page-header">
+        <div>
+            <a href="{{ route('liquidaciones.index') }}" class="ei-btn ei-btn-ghost ei-btn-sm" style="margin:0 0 6px -10px;"><i class="bi bi-arrow-left"></i> Liquidaciones</a>
+            <h1 class="ei-title" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                Liquidación #{{ $liq->id }} · {{ $liq->vehicle_plate }}
+                <span class="ei-badge ei-badge-{{ $estadoTone }}" style="font-size:13px;">{{ $estadoLabel }}</span>
+            </h1>
+            <p class="ei-subtitle">Creada por {{ $liq->creator->name ?? '—' }} el {{ $liq->created_at?->format('d/m/Y H:i') }}</p>
+        </div>
+        <div class="ei-header-actions">
+            <a href="{{ route('liquidaciones.pdf', $liq) }}" class="ei-btn ei-btn-secondary" target="_blank"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+            @if ($liq->hasManifiesto())
+                <a href="{{ route('liquidaciones.manifiesto', $liq) }}" class="ei-btn ei-btn-secondary" target="_blank"><i class="bi bi-paperclip"></i> Manifiesto</a>
+                @if ($liq->isBorrador())
+                    <form method="POST" action="{{ route('liquidaciones.manifiesto.destroy', $liq) }}" class="ei-confirm-delete" data-name="el manifiesto cargado" style="margin:0;">
+                        @csrf @method('DELETE')
+                        <button type="submit" class="ei-btn ei-btn-danger" title="Eliminar manifiesto"><i class="bi bi-trash"></i> Manifiesto</button>
+                    </form>
+                @endif
+            @endif
+            @if ($liq->isBorrador())
+                <form method="POST" action="{{ route('liquidaciones.destroy', $liq) }}" class="ei-confirm-delete" data-name="la liquidación #{{ $liq->id }}" style="margin:0;">
+                    @csrf @method('DELETE')
+                    <button type="submit" class="ei-btn ei-btn-danger"><i class="bi bi-trash"></i> Eliminar</button>
+                </form>
+                <a href="{{ route('liquidaciones.edit', $liq) }}" class="ei-btn ei-btn-secondary"><i class="bi bi-pencil"></i> Editar</a>
+                <form method="POST" action="{{ route('liquidaciones.cerrar', $liq) }}" class="ei-confirm-delete" style="margin:0;"
+                    data-action="Cerrar" data-name="la liquidación #{{ $liq->id }}" data-tone="primary"
+                    data-message="Una vez cerrada no se puede editar; solo reabrir con un motivo.">
+                    @csrf
+                    <button type="submit" class="ei-btn ei-btn-primary"><i class="bi bi-lock"></i> Cerrar liquidación</button>
+                </form>
+            @endif
+            @if ($liq->isCerrada())
+                <button type="button" class="ei-btn ei-btn-danger" data-bs-toggle="modal" data-bs-target="#modalAnular"><i class="bi bi-x-circle"></i> Anular</button>
+                <button type="button" class="ei-btn ei-btn-secondary" data-bs-toggle="modal" data-bs-target="#modalReabrir"><i class="bi bi-unlock"></i> Reabrir</button>
+            @endif
+        </div>
+    </div>
+
     @if (session('warning'))
         <div class="alert alert-warning">{{ session('warning') }}</div>
     @endif
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h1 class="mb-1">Liquidación #{{ $liq->id }} <span class="badge {{ $estadoBadge }} fs-6">{{ strtoupper($liq->estado) }}</span></h1>
-            <small class="text-muted">Creada por {{ $liq->creator->name ?? '—' }} el {{ $liq->created_at?->format('Y-m-d H:i') }}</small>
-        </div>
-        <div class="btn-group">
-            @if ($liq->isBorrador())
-                <a href="{{ route('liquidaciones.edit', $liq) }}" class="btn btn-primary"><i class="bi bi-pencil"></i> Editar</a>
-                <form method="POST" action="{{ route('liquidaciones.cerrar', $liq) }}" class="d-inline" onsubmit="return confirm('¿Cerrar la liquidación?')">
-                    @csrf
-                    <button type="submit" class="btn btn-success"><i class="bi bi-lock"></i> Cerrar</button>
-                </form>
-                <form method="POST" action="{{ route('liquidaciones.destroy', $liq) }}" class="d-inline" onsubmit="return confirm('¿Eliminar esta liquidación?')">
-                    @csrf @method('DELETE')
-                    <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash"></i> Eliminar</button>
-                </form>
-            @endif
-            @if ($liq->isCerrada())
-                <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#modalReabrir"><i class="bi bi-unlock"></i> Reabrir</button>
-                <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#modalAnular"><i class="bi bi-x-circle"></i> Anular</button>
-            @endif
-            <a href="{{ route('liquidaciones.pdf', $liq) }}" class="btn btn-info" target="_blank"><i class="bi bi-file-pdf"></i> PDF</a>
-            @if ($liq->hasManifiesto())
-                <a href="{{ route('liquidaciones.manifiesto', $liq) }}" class="btn btn-outline-dark" target="_blank"><i class="bi bi-paperclip"></i> Manifiesto</a>
-                @if ($liq->isBorrador())
-                    <form method="POST" action="{{ route('liquidaciones.manifiesto.destroy', $liq) }}" class="d-inline" onsubmit="return confirm('¿Eliminar el manifiesto cargado?')">
-                        @csrf @method('DELETE')
-                        <button type="submit" class="btn btn-outline-danger" title="Eliminar manifiesto"><i class="bi bi-trash"></i> Manifiesto</button>
-                    </form>
-                @endif
-            @endif
-            <a href="{{ route('liquidaciones.index') }}" class="btn btn-secondary">Volver</a>
-        </div>
-    </div>
-
     @if ($liq->isAnulada())
         <div class="alert alert-danger">
-            <strong>ANULADA.</strong> Motivo: {{ $liq->motivo_anulacion ?? '—' }}
+            <strong>Anulada.</strong> Motivo: {{ $liq->motivo_anulacion ?? '—' }}
         </div>
     @endif
 
     {{-- Cabecera --}}
-    <div class="card mb-3">
-        <div class="card-body">
-            <div class="row">
-                <div class="col-md-3"><strong>TRANSPORTE:</strong><br>{{ $liq->transportadora }}</div>
-                <div class="col-md-3"><strong>CONDUCTOR:</strong><br>{{ $liq->driver->name ?? '—' }}</div>
-                <div class="col-md-2"><strong>PLACA:</strong><br>{{ $liq->vehicle_plate }}</div>
-                <div class="col-md-4"><strong>RUTA:</strong><br>{{ $liq->route->name ?? '—' }}</div>
-
-                <div class="col-md-3 mt-3"><strong>ANTICIPO EMPRESA:</strong><br>{{ number_format($liq->anticipo_empresa, 0, ',', '.') }}</div>
-                <div class="col-md-3 mt-3"><strong>ANTICIPO CONDUCTOR:</strong><br>{{ number_format($liq->anticipo_conductor, 0, ',', '.') }}</div>
-                <div class="col-md-3 mt-3"><strong>SOBRE ANTICIPO:</strong><br>{{ number_format($liq->sobreanticipo, 0, ',', '.') }}</div>
-                <div class="col-md-3 mt-3"><strong>DESCUENTOS (empresa):</strong><br>{{ number_format($liq->descuentos, 0, ',', '.') }}</div>
-
-                <div class="col-md-3 mt-3"><strong>FECHA INICIO:</strong><br>{{ $liq->fecha_inicio?->format('Y-m-d') }}</div>
-                <div class="col-md-3 mt-3"><strong>FECHA FIN:</strong><br>{{ $liq->fecha_fin?->format('Y-m-d') }}</div>
-
-                <div class="col-md-4 mt-3"><strong>NÚMERO MFTO:</strong><br>{{ $liq->numero_mfto ?? '—' }}</div>
-                <div class="col-md-4 mt-3"><strong>TELÉFONO EMPRESA:</strong><br>{{ $liq->telefono_empresa ?? '—' }}</div>
-                <div class="col-md-4 mt-3"><strong>VALOR FLETE:</strong><br>{{ number_format($liq->valor_flete, 0, ',', '.') }}</div>
-            </div>
+    <div class="ei-card" style="margin-bottom:16px;">
+        <dl class="ei-facts">
+            <div><dt>Transporte</dt><dd>{{ $liq->transportadora }}</dd></div>
+            <div><dt>Conductor</dt><dd>{{ $liq->driver->name ?? '—' }}</dd></div>
+            <div><dt>Placa</dt><dd>{{ $liq->vehicle_plate }}</dd></div>
+            <div style="grid-column: span 2;"><dt>Ruta</dt><dd>{{ $liq->route->name ?? '—' }}</dd></div>
+            <div><dt>Fecha inicio</dt><dd>{{ $liq->fecha_inicio?->format('d/m/Y') }}</dd></div>
+            <div><dt>Fecha fin</dt><dd>{{ $liq->fecha_fin?->format('d/m/Y') }}</dd></div>
+            <div><dt>Número MFTO</dt><dd>{{ $liq->numero_mfto ?? '—' }}</dd></div>
+            <div><dt>Teléfono empresa</dt><dd>{{ $liq->telefono_empresa ?? '—' }}</dd></div>
+        </dl>
+        <div class="ei-stats" style="border-top:1px solid var(--ei-border);">
+            <div class="ei-stat"><div class="ei-stat-label">Valor flete</div><div class="ei-stat-value">{{ $money($liq->valor_flete) }}</div></div>
+            <div class="ei-stat"><div class="ei-stat-label">Anticipo empresa</div><div class="ei-stat-value">{{ $money($liq->anticipo_empresa) }}</div></div>
+            <div class="ei-stat"><div class="ei-stat-label">Anticipo conductor</div><div class="ei-stat-value">{{ $money($liq->anticipo_conductor) }}</div></div>
+            <div class="ei-stat"><div class="ei-stat-label">Sobre anticipo</div><div class="ei-stat-value">{{ $money($liq->sobreanticipo) }}</div></div>
+            <div class="ei-stat"><div class="ei-stat-label">Descuentos (empresa)</div><div class="ei-stat-value {{ $liq->descuentos > 0 ? 'is-negative' : '' }}">{{ $money($liq->descuentos) }}</div></div>
         </div>
     </div>
 
@@ -154,7 +154,7 @@
                     <table class="table table-sm mb-0">
                         <tr><th>Anticipos conductor</th><td class="text-end fs-6">{{ number_format($anticiposConductor, 0, ',', '.') }}</td></tr>
                         <tr><th>Ant - gastos</th><td class="text-end fs-6 fw-bold {{ $liq->saldo_viaje >= 0 ? 'text-success' : 'text-danger' }}">{{ number_format($liq->saldo_viaje, 0, ',', '.') }}</td></tr>
-                        <tr><th>A favor de</th><td class="text-end"><span class="badge bg-warning text-dark fs-6">{{ strtoupper($liq->a_favor_de) }}</span></td></tr>
+                        <tr><th>A favor de</th><td class="text-end"><span class="ei-badge ei-badge-warning" style="font-size:13px;">{{ strtoupper($liq->a_favor_de) }}</span></td></tr>
                         <tr><th>Ganancia final de viaje</th><td class="text-end fs-4 fw-bold {{ $liq->ganancia_viaje >= 0 ? 'text-success' : 'text-danger' }}">{{ number_format($liq->ganancia_viaje, 0, ',', '.') }}</td></tr>
                     </table>
                 </div>

@@ -33,7 +33,7 @@
         }
 
         .stock-table th {
-            background: #0066cc;
+            background: var(--ei-primary);
             color: white;
             font-size: 14px;
             letter-spacing: 0.1px;
@@ -55,7 +55,7 @@
             margin-top: 30px;
             margin-bottom: 15px;
             padding-bottom: 8px;
-            border-bottom: 2px solid #0066cc;
+            border-bottom: 2px solid var(--ei-primary);
         }
 
         .filter-section {
@@ -83,7 +83,7 @@
 
     <div class="container-fluid" style="padding-top:32px; min-height:88vh;">
         <div class="mx-auto" style="max-width:1400px;">
-            <h2 class="mb-4" style="text-align:center;color:#333;font-weight:bold;">Inventario de Stock</h2>
+            <x-page-header title="Stock" subtitle="Existencias por producto y bodega, con los movimientos que las explican." />
 
             <!-- Filtro por almacén y botones de exportación -->
             <div class="filter-section">
@@ -112,7 +112,7 @@
                                 </select>
                             </div>
                             <button type="submit"
-                                style="background: #0066cc; color: white; border: none; padding: 6px 16px; border-radius: 6px; cursor: pointer; font-weight: 500;">
+                                style="background: var(--ei-primary); color: white; border: none; padding: 6px 16px; border-radius: 6px; cursor: pointer; font-weight: 500;">
                                 <i class="bi bi-funnel"></i> Filtrar
                             </button>
                             <a href="{{ route('stock.index') }}"
@@ -151,7 +151,7 @@
                                 <i class="bi bi-file-earmark-pdf me-2"></i>Descargar PDF
                             </a>
                             <a href="{{ route('stock.export-excel', request()->query()) }}" class="btn btn-success"
-                                style="padding: 8px 16px; text-decoration: none; border-radius: 6px; font-weight: 500; background: #28a745; color: white;">
+                                style="padding: 8px 16px; text-decoration: none; border-radius: 6px; font-weight: 500; background: var(--ei-success); color: white;">
                                 <i class="bi bi-file-earmark-excel me-2"></i>Descargar Excel
                             </a>
                         </div>
@@ -172,7 +172,7 @@
                     </div>
                     @if($canExport)
                         <a href="{{ route('stock.export-excel-products', request()->query()) }}" class="btn btn-sm btn-success"
-                            style="padding: 6px 12px; text-decoration: none; border-radius: 6px; font-weight: 500; background: #28a745; color: white; font-size: 12px;">
+                            style="padding: 6px 12px; text-decoration: none; border-radius: 6px; font-weight: 500; background: var(--ei-success); color: white; font-size: 12px;">
                             <i class="bi bi-file-earmark-excel me-1"></i>Excel
                         </a>
                     @endif
@@ -181,7 +181,7 @@
                 <div class="mb-3" style="max-width: 400px;">
                     <div style="position: relative;">
                         <input type="text" id="search-products-stock" class="form-control" placeholder="Buscar productos..."
-                            style="padding-left: 40px; border-radius: 25px; border: 2px solid #e0e0e0;">
+                            style="padding-left: 40px; border-radius: 8px; border: 1px solid var(--ei-border-strong);">
                         <i class="bi bi-search"
                             style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #999; font-size: 16px;"></i>
                     </div>
@@ -390,7 +390,7 @@
                         @if($canExport)
                             <a href="{{ route('stock.export-excel-containers', request()->query()) }}"
                                 class="btn btn-sm btn-success"
-                                style="padding: 6px 12px; text-decoration: none; border-radius: 6px; font-weight: 500; background: #28a745; color: white; font-size: 12px;">
+                                style="padding: 6px 12px; text-decoration: none; border-radius: 6px; font-weight: 500; background: var(--ei-success); color: white; font-size: 12px;">
                                 <i class="bi bi-file-earmark-excel me-1"></i>Excel
                             </a>
                         @endif
@@ -399,7 +399,7 @@
                     <div class="mb-3" style="max-width: 400px;">
                         <div style="position: relative;">
                             <input type="text" id="search-containers" class="form-control" placeholder="Buscar contenedores..."
-                                style="padding-left: 40px; border-radius: 25px; border: 2px solid #e0e0e0;">
+                                style="padding-left: 40px; border-radius: 8px; border: 1px solid var(--ei-border-strong);">
                             <i class="bi bi-search"
                                 style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #999; font-size: 16px;"></i>
                         </div>
@@ -509,7 +509,7 @@
                     </div>
                     @if($canExport)
                         <a href="{{ route('stock.export-excel-transfers', request()->query()) }}" class="btn btn-sm btn-success"
-                            style="padding: 6px 12px; text-decoration: none; border-radius: 6px; font-weight: 500; background: #28a745; color: white; font-size: 12px;">
+                            style="padding: 6px 12px; text-decoration: none; border-radius: 6px; font-weight: 500; background: var(--ei-success); color: white; font-size: 12px;">
                             <i class="bi bi-file-earmark-excel me-1"></i>Excel
                         </a>
                     @endif
@@ -539,7 +539,7 @@
                             style="padding: 6px 12px; border: 1px solid #ddd; border-radius: 6px;">
                     </div>
                     <button type="submit"
-                        style="background: #0066cc; color: white; border: none; padding: 6px 16px; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 13px;">
+                        style="background: var(--ei-primary); color: white; border: none; padding: 6px 16px; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 13px;">
                         <i class="bi bi-funnel"></i> Filtrar
                     </button>
                     @if(request('transfers_date_from') || request('transfers_date_to'))
@@ -553,7 +553,7 @@
                 <div class="mb-3" style="max-width: 400px;">
                     <div style="position: relative;">
                         <input type="text" id="search-transfers" class="form-control" placeholder="Buscar transferencias..."
-                            style="padding-left: 40px; border-radius: 25px; border: 2px solid #e0e0e0;">
+                            style="padding-left: 40px; border-radius: 8px; border: 1px solid var(--ei-border-strong);">
                         <i class="bi bi-search"
                             style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #999; font-size: 16px;"></i>
                     </div>
@@ -664,7 +664,7 @@
                     </div>
                     @if($canExport)
                         <a href="{{ route('stock.export-excel-salidas', request()->query()) }}" class="btn btn-sm btn-success"
-                            style="padding: 6px 12px; text-decoration: none; border-radius: 6px; font-weight: 500; background: #28a745; color: white; font-size: 12px;">
+                            style="padding: 6px 12px; text-decoration: none; border-radius: 6px; font-weight: 500; background: var(--ei-success); color: white; font-size: 12px;">
                             <i class="bi bi-file-earmark-excel me-1"></i>Excel
                         </a>
                     @endif
@@ -694,7 +694,7 @@
                             style="padding: 6px 12px; border: 1px solid #ddd; border-radius: 6px;">
                     </div>
                     <button type="submit"
-                        style="background: #0066cc; color: white; border: none; padding: 6px 16px; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 13px;">
+                        style="background: var(--ei-primary); color: white; border: none; padding: 6px 16px; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 13px;">
                         <i class="bi bi-funnel"></i> Filtrar
                     </button>
                     @if(request('salidas_date_from') || request('salidas_date_to'))
@@ -708,7 +708,7 @@
                 <div class="mb-3" style="max-width: 400px;">
                     <div style="position: relative;">
                         <input type="text" id="search-salidas" class="form-control" placeholder="Buscar salidas..."
-                            style="padding-left: 40px; border-radius: 25px; border: 2px solid #e0e0e0;">
+                            style="padding-left: 40px; border-radius: 8px; border: 1px solid var(--ei-border-strong);">
                         <i class="bi bi-search"
                             style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #999; font-size: 16px;"></i>
                     </div>

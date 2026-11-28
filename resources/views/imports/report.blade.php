@@ -233,6 +233,8 @@
         @endif
     </div>
 
+    @include('imports.partials.report-extra')
+
     <div class="footer">
         <div>Generado por: VIDRIOS J&P SAS</div>
     </div>

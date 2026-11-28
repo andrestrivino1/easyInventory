@@ -37,7 +37,7 @@
             <h3 style="margin-bottom:20px; color:#333;">Productos</h3>
             <table style="width:100%; border-collapse:collapse;">
                 <thead>
-                    <tr style="background:#0066cc; color:white;">
+                    <tr style="background:var(--ei-primary); color:white;">
                         <th style="padding:12px; text-align:left;">Producto</th>
                         <th style="padding:12px; text-align:left;">Medidas</th>
                         <th style="padding:12px; text-align:center;">Cantidad</th>

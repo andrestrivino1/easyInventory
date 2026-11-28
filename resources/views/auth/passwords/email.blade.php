@@ -7,6 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ __('common.restablecer_contraseña') }}</title>
+    @include('partials.brand-head')
     <style>
         * {
             margin: 0;
@@ -19,6 +20,8 @@
             background: #f4f4f4;
             height: 100vh;
             display: flex;
+            flex-direction: column;
+            gap: 18px;
             justify-content: center;
             align-items: center;
             position: relative;
@@ -247,7 +250,7 @@
             </select>
             <div class="language-selector-login-trigger" id="languageTriggerLogin">
                 <span class="flag-display" id="flagDisplayLogin">
-                    <img src="{{ asset('public/images/flags/' . (app()->getLocale() == 'es' ? 'colombia' : (app()->getLocale() == 'en' ? 'usa' : 'china')) . '.png') }}"
+                    <img src="{{ asset('images/flags/' . (app()->getLocale() == 'es' ? 'colombia' : (app()->getLocale() == 'en' ? 'usa' : 'china')) . '.png') }}"
                         alt="Flag" />
                 </span>
                 <span
@@ -256,16 +259,16 @@
             </div>
             <div class="language-selector-login-dropdown" id="languageDropdownLogin">
                 <div class="language-selector-login-option" data-value="es">
-                    <span class="flag-option"><img src="{{ asset('public/images/flags/colombia.png') }}"
+                    <span class="flag-option"><img src="{{ asset('images/flags/colombia.png') }}"
                             alt="Colombia" /></span>
                     <span>{{ __('common.espanol') }}</span>
                 </div>
                 <div class="language-selector-login-option" data-value="en">
-                    <span class="flag-option"><img src="{{ asset('public/images/flags/usa.png') }}" alt="USA" /></span>
+                    <span class="flag-option"><img src="{{ asset('images/flags/usa.png') }}" alt="USA" /></span>
                     <span>{{ __('common.ingles') }}</span>
                 </div>
                 <div class="language-selector-login-option" data-value="zh">
-                    <span class="flag-option"><img src="{{ asset('public/images/flags/china.png') }}"
+                    <span class="flag-option"><img src="{{ asset('images/flags/china.png') }}"
                             alt="China" /></span>
                     <span>{{ __('common.chino') }}</span>
                 </div>
@@ -305,6 +308,7 @@
             </div>
         </form>
     </div>
+    @include('partials.developer-credit')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const trigger = document.getElementById('languageTriggerLogin');

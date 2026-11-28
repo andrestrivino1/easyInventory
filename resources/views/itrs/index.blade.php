@@ -4,7 +4,7 @@
 <style>
     .itr-table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.08); font-size: 14px; }
     .itr-table th, .itr-table td { padding: 12px; vertical-align: middle; border-bottom: 1px solid #e6e6e6; }
-    .itr-table th { background: #0066cc; color: white; font-weight: 600; white-space: nowrap; }
+    .itr-table th { background: var(--ei-primary); color: white; font-weight: 600; white-space: nowrap; }
     .itr-table tr:hover { background: #f1f7ff; }
     .itr-table tr.alert-vencimiento { background: #fff3cd !important; }
     .itr-table tr.alert-vencimiento:hover { background: #ffe69c !important; }
@@ -14,123 +14,91 @@
     .btn-evidence { background: #6c757d; color: white; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; }
     .btn-evidence:hover { color: white; background: #5a6268; }
     .btn-history { background: transparent; border: none; color: #6c757d; cursor: pointer; padding: 2px 6px; font-size: 14px; }
-    .btn-history:hover { color: #0066cc; }
+    .btn-history:hover { color: var(--ei-primary); }
     .evidence-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .evidence-links a { font-size: 12px; color: #0066cc; text-decoration: none; padding: 4px 10px; background: #e8f0fe; border-radius: 6px; }
+    .evidence-links a { font-size: 12px; color: var(--ei-primary); text-decoration: none; padding: 4px 10px; background: #e8f0fe; border-radius: 6px; }
     .evidence-links a:hover { background: #d2e3fc; color: #004494; }
     .modal-content { border-radius: 12px; }
-    .modal-header { background: #0066cc; color: white; border-radius: 12px 12px 0 0; }
+    .modal-header { background: var(--ei-primary); color: white; border-radius: 12px 12px 0 0; }
 </style>
 
-<div class="container-fluid" style="padding-top: 32px; min-height: 88vh;">
-    <div class="mx-auto" style="max-width: 1600px;">
-        <h2 class="mb-4" style="text-align: center; color: #333; font-weight: bold;">ITR (Desembalaje)</h2>
+@include('partials.flash-toasts')
 
-        @if(session('success'))
-            <div class="alert alert-success alert-dismissible fade show" role="alert">{{ session('success') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        @endif
-        @if(session('error'))
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">{{ session('error') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        @endif
+<div class="ei-page">
+    <x-page-header title="ITR (desembalaje)" subtitle="Retiro, vaciado y devolución de contenedores en puerto, con sus evidencias." />
 
-        <div class="table-responsive">
-            <table class="itr-table">
+    <div class="ei-card">
+        <div class="ei-toolbar" style="margin:0; border-bottom:1px solid var(--ei-border);">
+            <div class="ei-field ei-grow" style="max-width:420px;">
+                <div class="ei-search">
+                    <i class="bi bi-search"></i>
+                    <input type="text" class="ei-input" placeholder="Buscar por DO o BL" data-ei-filter="#itrs-table">
+                </div>
+            </div>
+        </div>
+
+        <div class="ei-table-wrap">
+            <table class="ei-table" id="itrs-table">
                 <thead>
                     <tr>
                         <th>DO</th>
-                        <th>No Bill of Lading</th>
-                        <th>Fecha llegada</th>
-                        <th>Fecha vencimiento</th>
-                        <th>Fecha retiro contenedor</th>
-                        <th>Fecha vaciado contenedor</th>
-                        <th>Fecha devolución contenedor</th>
+                        <th>Llegada</th>
+                        <th>Vencimiento</th>
+                        <th>Retiro</th>
+                        <th>Vaciado</th>
+                        <th>Devolución</th>
                         <th>Evidencias</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($itrs as $itr)
                         @php
-                            $alertRow = $itr->isApproachingDueDate() || $itr->isOverdue();
+                            $evidences = [
+                                'tiquete_retiro' => ['Tiquete retiro', $itr->evidencia_tiquete_retiro_pdf],
+                                'tiquete_devolucion' => ['Tiquete devolución', $itr->evidencia_tiquete_devolucion_pdf],
+                                'fotos' => ['Fotos', $itr->evidencia_fotos_pdf],
+                            ];
                         @endphp
-                        <tr class="{{ $alertRow ? 'alert-vencimiento' : '' }}">
-                            <td>{{ $itr->do_code }}</td>
-                            <td>{{ $itr->bl_number ?? '-' }}</td>
-                            <td>{{ $itr->fecha_llegada->format('d/m/Y') }}</td>
-                            <td class="{{ $alertRow ? 'col-vencimiento' : '' }}">
-                                {{ $itr->fecha_vencimiento->format('d/m/Y') }}
-                                @if($itr->isApproachingDueDate())
-                                    <span class="badge bg-warning text-dark ms-1">Llegando a límite</span>
-                                @elseif($itr->isOverdue())
-                                    <span class="badge bg-danger ms-1">Vencido</span>
+                        <tr class="{{ $itr->isOverdue() ? 'row-alert-red' : ($itr->isApproachingDueDate() ? 'row-alert-orange' : '') }}">
+                            <td class="ei-nowrap">
+                                <div class="ei-cell-main">{{ $itr->do_code }}</div>
+                                <div class="ei-cell-sub">BL {{ $itr->bl_number ?? '—' }}</div>
+                            </td>
+                            <td class="ei-nowrap">{{ $itr->fecha_llegada->format('d/m/Y') }}</td>
+                            <td class="ei-nowrap">
+                                <div>{{ $itr->fecha_vencimiento->format('d/m/Y') }}</div>
+                                @if($itr->isOverdue())
+                                    <span class="ei-badge ei-badge-danger">Vencido</span>
+                                @elseif($itr->isApproachingDueDate())
+                                    <span class="ei-badge ei-badge-warning">Por vencer</span>
                                 @endif
                             </td>
+                            <td>@include('itrs.partials.date-cell', ['field' => 'fecha_retiro_contenedor'])</td>
+                            <td>@include('itrs.partials.date-cell', ['field' => 'fecha_vaciado_contenedor'])</td>
+                            <td>@include('itrs.partials.date-cell', ['field' => 'fecha_devolucion_contenedor'])</td>
                             <td>
-                                <span class="date-display" data-id="{{ $itr->id }}" data-field="fecha_retiro_contenedor">
-                                    {{ $itr->fecha_retiro_contenedor ? $itr->fecha_retiro_contenedor->format('d/m/Y') : '-' }}
-                                </span>
-                                @if($itr->dateHistories->where('field_name', 'fecha_retiro_contenedor')->count() > 0)
-                                    <button type="button" class="btn-history" title="Ver historial" onclick="openHistory({{ $itr->id }}, 'fecha_retiro_contenedor')"><i class="bi bi-clock-history"></i></button>
-                                @endif
-                                <button type="button" class="btn-date ms-1" onclick="openDateModal({{ $itr->id }}, 'fecha_retiro_contenedor', '{{ $itr->fecha_retiro_contenedor ? $itr->fecha_retiro_contenedor->format('Y-m-d') : '' }}')">Editar</button>
-                            </td>
-                            <td>
-                                <span class="date-display" data-id="{{ $itr->id }}" data-field="fecha_vaciado_contenedor">
-                                    {{ $itr->fecha_vaciado_contenedor ? $itr->fecha_vaciado_contenedor->format('d/m/Y') : '-' }}
-                                </span>
-                                @if($itr->dateHistories->where('field_name', 'fecha_vaciado_contenedor')->count() > 0)
-                                    <button type="button" class="btn-history" title="Ver historial" onclick="openHistory({{ $itr->id }}, 'fecha_vaciado_contenedor')"><i class="bi bi-clock-history"></i></button>
-                                @endif
-                                <button type="button" class="btn-date ms-1" onclick="openDateModal({{ $itr->id }}, 'fecha_vaciado_contenedor', '{{ $itr->fecha_vaciado_contenedor ? $itr->fecha_vaciado_contenedor->format('Y-m-d') : '' }}')">Editar</button>
-                            </td>
-                            <td>
-                                <span class="date-display" data-id="{{ $itr->id }}" data-field="fecha_devolucion_contenedor">
-                                    {{ $itr->fecha_devolucion_contenedor ? $itr->fecha_devolucion_contenedor->format('d/m/Y') : '-' }}
-                                </span>
-                                @if($itr->dateHistories->where('field_name', 'fecha_devolucion_contenedor')->count() > 0)
-                                    <button type="button" class="btn-history" title="Ver historial" onclick="openHistory({{ $itr->id }}, 'fecha_devolucion_contenedor')"><i class="bi bi-clock-history"></i></button>
-                                @endif
-                                <button type="button" class="btn-date ms-1" onclick="openDateModal({{ $itr->id }}, 'fecha_devolucion_contenedor', '{{ $itr->fecha_devolucion_contenedor ? $itr->fecha_devolucion_contenedor->format('Y-m-d') : '' }}')">Editar</button>
-                            </td>
-                            <td>
-                                <div class="evidence-links">
-                                    @if($itr->evidencia_tiquete_retiro_pdf)
-                                        <a href="{{ route('itrs.download-evidence', ['itr' => $itr->id, 'type' => 'tiquete_retiro']) }}" target="_blank">Tiquete retiro</a>
-                                    @else
-                                        <span class="text-muted small">T. retiro -</span>
-                                    @endif
-                                    @if($itr->evidencia_tiquete_devolucion_pdf)
-                                        <a href="{{ route('itrs.download-evidence', ['itr' => $itr->id, 'type' => 'tiquete_devolucion']) }}" target="_blank">Tiquete devolución</a>
-                                    @else
-                                        <span class="text-muted small">T. devol. -</span>
-                                    @endif
-                                    @if($itr->evidencia_fotos_pdf)
-                                        <a href="{{ route('itrs.download-evidence', ['itr' => $itr->id, 'type' => 'fotos']) }}" target="_blank">Fotos</a>
-                                    @else
-                                        <span class="text-muted small">Fotos -</span>
-                                    @endif
-                                </div>
-                                <div class="mt-1">
-                                    <button type="button" class="btn-evidence btn-sm" onclick="openEvidenceModal({{ $itr->id }})">Subir evidencias (PDF)</button>
+                                <div style="display:flex; flex-wrap:wrap; gap:4px; align-items:center;">
+                                    @foreach($evidences as $type => [$label, $path])
+                                        @if($path)
+                                            <a href="{{ route('itrs.download-evidence', ['itr' => $itr->id, 'type' => $type]) }}" target="_blank" class="ei-badge ei-badge-success" style="text-decoration:none;"><i class="bi bi-file-earmark-pdf"></i> {{ $label }}</a>
+                                        @else
+                                            <span class="ei-badge ei-badge-neutral">{{ $label }}</span>
+                                        @endif
+                                    @endforeach
+                                    <button type="button" class="ei-btn ei-btn-secondary ei-btn-sm" onclick="openEvidenceModal({{ $itr->id }})"><i class="bi bi-cloud-upload"></i> Subir</button>
                                 </div>
                             </td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="8" class="text-center text-muted py-5">
-                                No hay registros ITR. Los ITR se crean cuando el funcionario confirma el arribo de una importación.
-                            </td>
-                        </tr>
+                        <tr><td colspan="7" class="ei-empty"><i class="bi bi-box-seam"></i>No hay registros ITR. Se crean cuando se confirma el arribo o el admin confirma la importación.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
 
         @if($itrs->hasPages())
-            <div class="mt-4 d-flex justify-content-center">
+            <div class="ei-table-footer">
+                <span>{{ $itrs->total() }} registro(s)</span>
                 {{ $itrs->links() }}
             </div>
         @endif
@@ -215,7 +183,7 @@
 .itr-modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.45); z-index: 1050; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .itr-modal-box { background: #fff; border-radius: 14px; max-width: 520px; width: 100%; max-height: 90vh; overflow: hidden; box-shadow: 0 8px 32px rgba(0,0,0,0.18); display: flex; flex-direction: column; }
 .itr-modal-evidence { max-width: 560px; }
-.itr-modal-header { padding: 16px 20px; background: linear-gradient(135deg, #0066cc 0%, #0052a3 100%); color: #fff; display: flex; justify-content: space-between; align-items: center; }
+.itr-modal-header { padding: 16px 20px; background: var(--ei-primary); color: #fff; display: flex; justify-content: space-between; align-items: center; }
 .itr-modal-title { margin: 0; font-size: 1.1rem; font-weight: 600; display: flex; align-items: center; }
 .itr-modal-close { background: rgba(255,255,255,0.2); border: none; color: #fff; font-size: 22px; cursor: pointer; line-height: 1; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
 .itr-modal-close:hover { background: rgba(255,255,255,0.3); }
@@ -223,19 +191,19 @@
 .itr-modal-footer { padding: 16px 20px; border-top: 1px solid #e8e8e8; background: #fafafa; display: flex; gap: 10px; justify-content: flex-end; }
 .itr-modal-label { display: block; font-weight: 600; color: #333; margin-bottom: 10px; font-size: 14px; }
 .itr-date-input-wrap { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #f5f7fa; border: 2px solid #e0e4e8; border-radius: 10px; }
-.itr-date-input-wrap:focus-within { border-color: #0066cc; background: #fff; }
-.itr-date-input-wrap i { font-size: 1.3rem; color: #0066cc; }
+.itr-date-input-wrap:focus-within { border-color: var(--ei-primary); background: #fff; }
+.itr-date-input-wrap i { font-size: 1.3rem; color: var(--ei-primary); }
 .itr-date-input { border: none; background: none; font-size: 1rem; flex: 1; outline: none; }
 .itr-btn { padding: 10px 18px; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; border: none; display: inline-flex; align-items: center; }
-.itr-btn-primary { background: #0066cc; color: #fff; }
-.itr-btn-primary:hover { background: #0052a3; color: #fff; }
+.itr-btn-primary { background: var(--ei-primary); color: #fff; }
+.itr-btn-primary:hover { background: var(--ei-primary-hover); color: #fff; }
 .itr-btn-secondary { background: #e0e4e8; color: #444; }
 .itr-btn-secondary:hover { background: #d0d4d8; color: #222; }
 .itr-evidence-hint { color: #666; font-size: 13px; margin-bottom: 18px; }
 .itr-evidence-cards { display: flex; flex-direction: column; gap: 14px; }
 .itr-evidence-card { border: 2px dashed #d0d4d8; border-radius: 12px; padding: 16px; background: #fafbfc; transition: border-color 0.2s, background 0.2s; }
-.itr-evidence-card:hover, .itr-evidence-card:focus-within { border-color: #0066cc; background: #f0f6ff; }
-.itr-evidence-card-icon { width: 44px; height: 44px; border-radius: 10px; background: #0066cc; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; margin-bottom: 10px; }
+.itr-evidence-card:hover, .itr-evidence-card:focus-within { border-color: var(--ei-primary); background: #f0f6ff; }
+.itr-evidence-card-icon { width: 44px; height: 44px; border-radius: 10px; background: var(--ei-primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; margin-bottom: 10px; }
 .itr-evidence-card-label { display: block; font-weight: 600; color: #333; font-size: 13px; margin-bottom: 8px; cursor: pointer; }
 .itr-evidence-file { font-size: 13px; width: 100%; cursor: pointer; }
 .itr-evidence-filename { display: block; font-size: 12px; color: #28a745; margin-top: 6px; }

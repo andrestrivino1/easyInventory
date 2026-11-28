@@ -3,8 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Container;
+use App\Models\ImportContainer;
+use App\Models\ImportContainerAllocation;
 use App\Models\Warehouse;
+use App\Services\ImportAllocationService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Auth;
 
@@ -39,7 +43,100 @@ class ContainerController extends Controller
 
         $containers = $query->orderByDesc('id')->paginate(10);
 
-        return view('containers.index', compact('containers'));
+        // Contenedores importados aún sin bodega de cliente (spec 009, US5b).
+        $canAllocate = $this->canAllocateImports($user);
+        $pendingImports = $canAllocate ? $this->pendingImportContainers() : collect();
+        // Contenedor de stock => contenedor importado, para poder reasignar.
+        $importOrigins = $canAllocate
+            ? ImportContainerAllocation::whereIn('container_id', $containers->pluck('id'))
+                ->with('item:id,import_container_id')
+                ->get()
+                ->mapWithKeys(fn ($a) => [$a->container_id => $a->item->import_container_id ?? null])
+                ->filter()
+            : collect();
+
+        return view('containers.index', compact('containers', 'pendingImports', 'importOrigins', 'canAllocate'));
+    }
+
+    /** Admin y funcionario reparten los contenedores importados entre clientes. */
+    private function canAllocateImports($user): bool
+    {
+        return in_array($user->rol, ['admin', 'funcionario'], true);
+    }
+
+    private function pendingImportContainers()
+    {
+        return ImportContainer::whereHas('items')
+            ->whereHas('import') // excluye importaciones eliminadas
+            ->with('import', 'items.product', 'items.allocations.stockContainer')
+            ->orderByDesc('id')
+            ->get()
+            ->filter->isPendingAllocation()
+            ->values();
+    }
+
+    public function importAllocation(ImportContainer $importContainer)
+    {
+        abort_unless($this->canAllocateImports(Auth::user()), 403);
+        abort_unless($importContainer->import, 404);
+
+        $importContainer->load('import', 'items.product', 'items.allocations.stockContainer', 'items.allocations.warehouse');
+        // Bodegas de clientes, más las que ya tengan cajas de este contenedor.
+        $assignedIds = $importContainer->items->flatMap->allocations->pluck('warehouse_id')->unique();
+        $warehouses = Warehouse::clientAllocationWarehouses()
+            ->merge(Warehouse::whereIn('id', $assignedIds)->get())
+            ->unique('id')
+            ->sortBy('nombre')
+            ->values();
+
+        return view('containers.import-allocate', ['container' => $importContainer, 'warehouses' => $warehouses]);
+    }
+
+    public function importAllocationUpdate(Request $request, ImportContainer $importContainer, ImportAllocationService $service)
+    {
+        abort_unless($this->canAllocateImports(Auth::user()), 403);
+        abort_unless($importContainer->import, 404);
+
+        $data = $request->validate([
+            'items' => 'required|array',
+            'items.*' => 'integer',
+            'allocations' => 'nullable|array',
+            'allocations.*.*.warehouse_id' => 'nullable|integer|exists:warehouses,id',
+            'allocations.*.*.boxes' => 'nullable|integer|min:0',
+        ]);
+
+        $own = $importContainer->items()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $desired = [];
+
+        foreach ($data['items'] as $itemId) {
+            $itemId = (int) $itemId;
+
+            if (! in_array($itemId, $own, true)) {
+                continue;
+            }
+
+            $desired[$itemId] = [];
+
+            foreach ($data['allocations'][$itemId] ?? [] as $row) {
+                $boxes = (int) ($row['boxes'] ?? 0);
+
+                if ($boxes === 0) {
+                    continue;
+                }
+
+                if (empty($row['warehouse_id'])) {
+                    throw ValidationException::withMessages(['allocations' => 'Seleccione el cliente (bodega) de cada fila con cajas.']);
+                }
+
+                $warehouseId = (int) $row['warehouse_id'];
+                $desired[$itemId][$warehouseId] = ($desired[$itemId][$warehouseId] ?? 0) + $boxes;
+            }
+        }
+
+        $service->allocate($importContainer, $desired, Auth::user());
+
+        return redirect()->route('containers.import-allocation', $importContainer)
+            ->with('success', 'Asignación a clientes guardada.');
     }
 
     public function create()

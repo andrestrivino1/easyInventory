@@ -8,6 +8,10 @@ use App\Models\ImportContainer;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use App\Models\User;
+use App\Models\Product;
+use App\Services\ImportContainerSync;
+use Illuminate\Support\Facades\DB;
+use App\Services\ItrService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use iio\libmergepdf\Merger;
 use Illuminate\Support\Facades\File;
@@ -57,7 +61,7 @@ class ImportController extends Controller
             abort(403);
         }
 
-        $query = Import::with(['user', 'containers']);
+        $query = Import::with(Import::LIST_RELATIONS);
 
         // Filtro de búsqueda (texto)
         if ($request->filled('search')) {
@@ -99,7 +103,7 @@ class ImportController extends Controller
         $this->updateImportStatuses($imports);
 
         // Reload to get updated statuses
-        $query = Import::with(['user', 'containers']);
+        $query = Import::with(Import::LIST_RELATIONS);
 
         // Aplicar los mismos filtros después de actualizar estados
         if ($request->filled('search')) {
@@ -182,13 +186,13 @@ class ImportController extends Controller
         if (Auth::user()->rol !== 'import_viewer') {
             abort(403);
         }
-        $imports = Import::with(['user', 'containers'])->get();
+        $imports = Import::with(Import::LIST_RELATIONS)->get();
 
         // Update status based on dates
         $this->updateImportStatuses($imports);
 
         // Reload to get updated statuses
-        $imports = Import::with(['user', 'containers'])->get();
+        $imports = Import::with(Import::LIST_RELATIONS)->get();
 
         // Ordenar: pendientes por % descendente, luego completadas
         $imports = $this->sortImportsByProgress($imports);
@@ -223,13 +227,13 @@ class ImportController extends Controller
         if (!in_array(Auth::user()->rol, ['importer', 'admin'])) {
             abort(403);
         }
-        $imports = Import::with('containers')->where('user_id', Auth::id())->get();
+        $imports = Import::with(Import::LIST_RELATIONS)->where('user_id', Auth::id())->get();
 
         // Update status based on dates
         $this->updateImportStatuses($imports);
 
         // Reload to get updated statuses
-        $imports = Import::with('containers')->where('user_id', Auth::id())->get();
+        $imports = Import::with(Import::LIST_RELATIONS)->where('user_id', Auth::id())->get();
 
         // Ordenar: pendientes por % descendente, luego completadas
         $imports = $this->sortImportsByProgress($imports);
@@ -270,7 +274,9 @@ class ImportController extends Controller
             $providers = User::where('rol', 'importer')->get();
         }
 
-        return view('imports.create', compact('providers'));
+        $products = $this->productOptions();
+
+        return view('imports.create', compact('providers', 'products'));
     }
 
     // PROVIDER: Store new import
@@ -279,17 +285,15 @@ class ImportController extends Controller
         if (!in_array(Auth::user()->rol, ['importer', 'admin'])) {
             abort(403);
         }
-        $data = $request->validate([
+        ImportContainerSync::dropBlankItems($request);
+
+        $data = $request->validate(ImportContainerSync::rules() + [
             'commercial_invoice_number' => 'nullable|string|max:255',
             'origin' => 'nullable|string|max:255',
             'departure_date' => 'nullable|date',
             'arrival_date' => 'nullable|date',
             'proforma_invoice_number' => 'nullable|string|max:255',
             'bl_number' => 'nullable|string|max:255',
-            'containers' => 'nullable|array',
-            'containers.*.reference' => 'nullable|string|max:255',
-            'containers.*.pdf' => 'nullable|file|mimes:pdf',
-            'containers.*.image_pdf' => 'nullable|file|mimes:pdf',
             'proforma_pdf' => 'nullable|file|mimes:pdf',
             'invoice_pdf' => 'nullable|file|mimes:pdf',
             'bl_pdf' => 'nullable|file|mimes:pdf',
@@ -302,7 +306,8 @@ class ImportController extends Controller
             'free_days_at_dest' => 'nullable|integer|min:0',
             'credit_time' => 'nullable|in:15,30,45',
             'provider_id' => 'nullable|exists:users,id',
-        ]);
+            'reception_yard' => ['nullable', \Illuminate\Validation\Rule::in(Import::RECEPTION_YARDS)],
+        ], ImportContainerSync::messages());
 
         $proformaPdfPath = null;
         if ($request->hasFile('proforma_pdf')) {
@@ -369,6 +374,8 @@ class ImportController extends Controller
             'commercial_invoice_number' => $data['commercial_invoice_number'] ?? null,
             'proforma_invoice_number' => $data['proforma_invoice_number'] ?? null,
             'bl_number' => $data['bl_number'] ?? null,
+            // Solo el admin elige la bodega de recepción (spec 009, US5a).
+            'reception_yard' => Auth::user()->rol === 'admin' ? ($data['reception_yard'] ?? null) : null,
             'origin' => $data['origin'] ?? null,
             'destination' => 'Colombia', // Always Colombia
             'departure_date' => $data['departure_date'] ?? null,
@@ -395,30 +402,8 @@ class ImportController extends Controller
         // se reintenta un número acotado de veces (FR-017).
         $import = $this->createImportWithUniqueDoCode($importAttributes, $arrivalDate);
 
-        // Handle multiple containers (solo si tienen referencia)
-        if ($request->has('containers') && is_array($request->containers)) {
-            foreach ($request->containers as $index => $containerData) {
-                // Solo crear contenedor si tiene referencia
-                if (!empty($containerData['reference'])) {
-                    $pdfPath = null;
-                    if ($request->hasFile("containers.{$index}.pdf")) {
-                        $pdfPath = $request->file("containers.{$index}.pdf")->store('imports');
-                    }
-
-                    $imagePdfPath = null;
-                    if ($request->hasFile("containers.{$index}.image_pdf")) {
-                        $imagePdfPath = $request->file("containers.{$index}.image_pdf")->store('imports');
-                    }
-
-                    \App\Models\ImportContainer::create([
-                        'import_id' => $import->id,
-                        'reference' => $containerData['reference'],
-                        'pdf_path' => $pdfPath,
-                        'image_pdf_path' => $imagePdfPath,
-                    ]);
-                }
-            }
-        }
+        // Contenedores: se guardan si tienen número o al menos una referencia
+        DB::transaction(fn () => app(ImportContainerSync::class)->sync($import, $request, $request->input('containers', [])));
 
         return redirect()->route('imports.provider-index')->with('success', 'Import submitted successfully!');
     }
@@ -427,11 +412,13 @@ class ImportController extends Controller
     public function edit($id)
     {
         if (Auth::user()->rol === 'admin') {
-            $import = Import::with('containers')->findOrFail($id);
+            $import = Import::with('containers.items.product')->findOrFail($id);
         } else {
-            $import = Import::with('containers')->where('id', $id)->where('user_id', Auth::id())->firstOrFail();
+            $import = Import::with('containers.items.product')->where('id', $id)->where('user_id', Auth::id())->firstOrFail();
         }
-        return view('imports.edit', compact('import'));
+        $products = $this->productOptions();
+
+        return view('imports.edit', compact('import', 'products'));
     }
 
     public function update(Request $request, $id)
@@ -441,18 +428,15 @@ class ImportController extends Controller
         } else {
             $import = Import::with('containers')->where('id', $id)->where('user_id', Auth::id())->firstOrFail();
         }
-        $data = $request->validate([
+        ImportContainerSync::dropBlankItems($request);
+
+        $data = $request->validate(ImportContainerSync::rules() + [
             'commercial_invoice_number' => 'nullable|string|max:255',
             'origin' => 'nullable|string|max:255',
             'departure_date' => 'nullable|date',
             'arrival_date' => 'nullable|date',
             'proforma_invoice_number' => 'nullable|string|max:255',
             'bl_number' => 'nullable|string|max:255',
-            'containers' => 'nullable|array',
-            'containers.*.id' => 'nullable|exists:import_containers,id',
-            'containers.*.reference' => 'nullable|string|max:255',
-            'containers.*.pdf' => 'nullable|file|mimes:pdf',
-            'containers.*.image_pdf' => 'nullable|file|mimes:pdf',
             'proforma_pdf' => 'nullable|file|mimes:pdf',
             'proforma_invoice_low_pdf' => 'nullable|file|mimes:pdf',
             'invoice_pdf' => 'nullable|file|mimes:pdf',
@@ -464,7 +448,19 @@ class ImportController extends Controller
             'shipping_company' => 'nullable|string|max:255',
             'free_days_at_dest' => 'nullable|integer|min:0',
             'credit_time' => 'nullable|in:15,30,45',
-        ]);
+            // La lista fija, o el valor que ya tenía si salió de la lista.
+            'reception_yard' => ['nullable', \Illuminate\Validation\Rule::in(array_filter(array_merge(Import::RECEPTION_YARDS, [$import->reception_yard])))],
+        ], ImportContainerSync::messages());
+
+        // Solo el admin elige la bodega de recepción (spec 009, US5a).
+        if (Auth::user()->rol !== 'admin' || ! $request->has('reception_yard')) {
+            unset($data['reception_yard']);
+        }
+
+        // Antes de tocar archivos o datos: el stock ya asignado no puede quedar huérfano.
+        $containers = $request->input('containers', []);
+        app(ImportContainerSync::class)->assertAllocationsSurvive($import, $containers);
+        unset($data['containers']);
 
         // File handling for other documents
         if ($request->hasFile('proforma_pdf')) {
@@ -532,63 +528,12 @@ class ImportController extends Controller
         $data['credits'] = $credits;
         $data['credit_time'] = !empty($data['credit_time']) ? $data['credit_time'] : null;
 
-        $import->update($data);
-
-        // Handle containers (solo si tienen referencia)
-        $existingContainerIds = [];
-        if ($request->has('containers') && is_array($request->containers)) {
-            foreach ($request->containers as $index => $containerData) {
-                // Solo procesar contenedor si tiene referencia
-                if (empty($containerData['reference'])) {
-                    continue;
-                }
-
-                $containerId = $containerData['id'] ?? null;
-
-                $pdfPath = null;
-                if ($request->hasFile("containers.{$index}.pdf")) {
-                    $pdfPath = $request->file("containers.{$index}.pdf")->store('imports');
-                }
-
-                $imagePdfPath = null;
-                if ($request->hasFile("containers.{$index}.image_pdf")) {
-                    $imagePdfPath = $request->file("containers.{$index}.image_pdf")->store('imports');
-                }
-
-                if ($containerId) {
-                    // Update existing container
-                    $container = \App\Models\ImportContainer::find($containerId);
-                    if ($container && $container->import_id == $import->id) {
-                        $container->reference = $containerData['reference'];
-                        if ($pdfPath) {
-                            if ($container->pdf_path) {
-                                Storage::delete($container->pdf_path);
-                            }
-                            $container->pdf_path = $pdfPath;
-                        }
-                        if ($imagePdfPath) {
-                            if ($container->image_pdf_path) {
-                                Storage::delete($container->image_pdf_path);
-                            }
-                            $container->image_pdf_path = $imagePdfPath;
-                        }
-                        $container->save();
-                        $existingContainerIds[] = $containerId;
-                    }
-                } else {
-                    // Create new container
-                    \App\Models\ImportContainer::create([
-                        'import_id' => $import->id,
-                        'reference' => $containerData['reference'],
-                        'pdf_path' => $pdfPath,
-                        'image_pdf_path' => $imagePdfPath,
-                    ]);
-                }
-            }
-        }
-
-        // Delete containers that were removed
-        $import->containers()->whereNotIn('id', $existingContainerIds)->delete();
+        DB::transaction(function () use ($import, $data, $request, $containers) {
+            $import->update($data);
+            app(ImportContainerSync::class)->sync($import, $request, $containers);
+            // La nota del stock ya asignado muestra la bodega de recepción.
+            \App\Services\ImportAllocationService::refreshNotes($import);
+        });
 
         if (Auth::user()->rol === 'admin') {
             return redirect()->route('imports.index')->with('success', 'Importación actualizada correctamente.');
@@ -715,7 +660,7 @@ class ImportController extends Controller
         // Limpiar información de PDFs omitidos de sesiones anteriores
         session()->forget('pdfs_omitted_info');
 
-        $import = Import::with(['user', 'containers'])->findOrFail($id);
+        $import = Import::with(Import::LIST_RELATIONS)->findOrFail($id);
 
         $isExport = true;
         $currentUser = Auth::user();
@@ -804,7 +749,7 @@ class ImportController extends Controller
                     if ($container->pdf_path && Storage::exists($container->pdf_path)) {
                         $pdfsToMerge[] = [
                             'path' => storage_path('app/' . $container->pdf_path),
-                            'name' => 'Info Contenedor ' . $container->reference
+                            'name' => 'Info Contenedor ' . $container->label
                         ];
                     }
 
@@ -812,7 +757,7 @@ class ImportController extends Controller
                     if ($container->image_pdf_path && Storage::exists($container->image_pdf_path)) {
                         $pdfsToMerge[] = [
                             'path' => storage_path('app/' . $container->image_pdf_path),
-                            'name' => 'Imágenes Contenedor ' . $container->reference
+                            'name' => 'Imágenes Contenedor ' . $container->label
                         ];
                     }
                 }
@@ -890,7 +835,7 @@ class ImportController extends Controller
                     if ($container->pdf_path && Storage::exists($container->pdf_path)) {
                         $pdfsToMerge[] = [
                             'path' => storage_path('app/' . $container->pdf_path),
-                            'name' => 'Info Contenedor ' . $container->reference
+                            'name' => 'Info Contenedor ' . $container->label
                         ];
                     }
 
@@ -898,7 +843,7 @@ class ImportController extends Controller
                     if ($container->image_pdf_path && Storage::exists($container->image_pdf_path)) {
                         $pdfsToMerge[] = [
                             'path' => storage_path('app/' . $container->image_pdf_path),
-                            'name' => 'Imágenes Contenedor ' . $container->reference
+                            'name' => 'Imágenes Contenedor ' . $container->label
                         ];
                     }
                 }
@@ -1240,7 +1185,7 @@ class ImportController extends Controller
         }
 
         // Aplicar los mismos filtros que en index()
-        $query = Import::with(['user', 'containers']);
+        $query = Import::with(Import::LIST_RELATIONS);
 
         // Filtro de búsqueda (texto)
         if ($request->filled('search')) {
@@ -1282,7 +1227,7 @@ class ImportController extends Controller
         $this->updateImportStatuses($imports);
 
         // Reload to get updated statuses
-        $query = Import::with(['user', 'containers']);
+        $query = Import::with(Import::LIST_RELATIONS);
 
         // Aplicar los mismos filtros después de actualizar estados
         if ($request->filled('search')) {
@@ -1456,7 +1401,7 @@ class ImportController extends Controller
     }
 
     /**
-     * Sort imports: pending by progress % descending, then completed by arrival date descending, then admin-confirmed at the end
+     * Sort imports: pending by arrival date ascending (sin fecha al final), then completed by arrival date descending, then admin-confirmed at the end
      */
     private function sortImportsByProgress($imports)
     {
@@ -1477,8 +1422,10 @@ class ImportController extends Controller
             return $import->status === 'completed';
         })->values();
 
-        $pendingImports = $pendingImports->sortByDesc(function ($import) {
-            return $this->calculateProgress($import);
+        $pendingImports = $pendingImports->sortBy(function ($import) {
+            return $import->arrival_date
+                ? \Carbon\Carbon::parse($import->arrival_date)->timestamp
+                : PHP_INT_MAX;
         })->values();
 
         $completedImports = $completedImports->sortByDesc(function ($import) {
@@ -1506,7 +1453,7 @@ class ImportController extends Controller
             }
 
             // Obtener todas las importaciones con sus relaciones
-            $imports = Import::with(['user', 'containers'])->get();
+            $imports = Import::with(Import::LIST_RELATIONS)->get();
 
             if ($imports->isEmpty()) {
                 return redirect()->route('imports.index')->with('error', 'No hay importaciones para generar el informe.');
@@ -1791,7 +1738,7 @@ class ImportController extends Controller
             abort(403);
         }
 
-        $query = Import::with(['user', 'containers']);
+        $query = Import::with(Import::LIST_RELATIONS);
 
         // Filtro de búsqueda (texto)
         if ($request->filled('search')) {
@@ -1833,7 +1780,7 @@ class ImportController extends Controller
         $this->updateImportStatuses($imports);
 
         // Reload to get updated statuses
-        $query = Import::with(['user', 'containers']);
+        $query = Import::with(Import::LIST_RELATIONS);
 
         // Aplicar los mismos filtros después de actualizar estados
         if ($request->filled('search')) {
@@ -1933,21 +1880,7 @@ class ImportController extends Controller
         ]);
 
         // Crear registro ITR para el módulo de desembalaje (proveedor ITR)
-        if (!$import->itr) {
-            $diasLibres = (int) ($import->free_days_at_dest ?? 4);
-            $fechaLlegada = \Carbon\Carbon::parse($data['actual_arrival_date']);
-            // Fecha vencimiento = fecha llegada + días libres - 4 días (por defecto)
-            $diasParaVencimiento = max(0, $diasLibres - 4);
-            $fechaVencimiento = $fechaLlegada->copy()->addDays($diasParaVencimiento);
-            \App\Models\Itr::create([
-                'import_id' => $import->id,
-                'do_code' => $import->do_code ?? 'DO-' . $import->id,
-                'bl_number' => $import->bl_number,
-                'fecha_llegada' => $fechaLlegada,
-                'dias_libres' => $diasLibres,
-                'fecha_vencimiento' => $fechaVencimiento,
-            ]);
-        }
+        app(ItrService::class)->ensureForImport($import);
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
@@ -2010,6 +1943,7 @@ class ImportController extends Controller
 
         $import = Import::findOrFail($id);
         $import->update(['admin_confirmed_at' => now()]);
+        app(ItrService::class)->ensureForImport($import);
 
         if (request()->expectsJson() || request()->ajax()) {
             return response()->json([
@@ -2147,6 +2081,14 @@ class ImportController extends Controller
             ]);
             return back()->with('error', 'Error al eliminar la importación: ' . $e->getMessage());
         }
+    }
+
+    /** Productos para el selector de referencias de los contenedores. */
+    private function productOptions()
+    {
+        return Product::whereNull('almacen_id')
+            ->orderBy('nombre')
+            ->get(['id', 'codigo', 'nombre', 'medidas', 'unidades_por_caja']);
     }
 
     private function updateImportStatuses($imports)

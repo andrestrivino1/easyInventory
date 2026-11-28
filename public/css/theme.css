@@ -1,0 +1,506 @@
+/*
+ * Sistema visual común de easy_inventory.
+ *
+ * Se carga después de app.css y Bootstrap. Tiene dos partes:
+ *  1. Componentes `ei-*` que usan las vistas rediseñadas (encabezado de
+ *     página, barra de filtros, tabla, etiquetas, acciones).
+ *  2. Ajustes a las clases antiguas de cada módulo para que, mientras se
+ *     rediseñan, ya se vean como el resto.
+ * Los selectores llevan `.content-area` delante para ganar a los <style>
+ * propios de cada vista.
+ */
+
+:root {
+    --ei-primary: #1d5fbf;
+    --ei-primary-hover: #174c99;
+    --ei-primary-soft: #e8f0fb;
+    --ei-sidebar: #111c2d;
+    --ei-sidebar-text: #aab6c8;
+    --ei-accent: #8bb4f0;          /* íconos del menú, sobre el fondo oscuro */
+    --ei-text: #1f2937;
+    --ei-text-soft: #4b5563;
+    --ei-muted: #6b7280;
+    --ei-border: #e5e7eb;
+    --ei-border-strong: #d1d5db;
+    --ei-bg: #f4f6fa;
+    --ei-surface: #ffffff;
+    --ei-head: #f8fafc;
+
+    --ei-success: #15803d;  --ei-success-soft: #dcfce7;
+    --ei-warning: #b45309;  --ei-warning-soft: #fef3c7;
+    --ei-danger:  #b91c1c;  --ei-danger-soft:  #fee2e2;
+    --ei-info:    #0369a1;  --ei-info-soft:    #e0f2fe;
+    --ei-neutral: #374151;  --ei-neutral-soft: #f3f4f6;
+
+    --ei-radius: 12px;
+    --ei-radius-sm: 8px;
+    --ei-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
+    --ei-shadow-lg: 0 12px 28px rgba(16, 24, 40, .14);
+    --ei-focus: 0 0 0 3px rgba(29, 95, 191, .2);
+}
+
+/* =========================================================
+   Base y estructura
+   ========================================================= */
+body {
+    background: var(--ei-bg) !important;
+    color: var(--ei-text);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Barra superior blanca */
+.main-header {
+    background: var(--ei-surface) !important;
+    color: var(--ei-text) !important;
+    border-bottom: 1px solid var(--ei-border) !important;
+    box-shadow: none !important;
+}
+.main-header .page-title,
+.main-header .user,
+.main-header .user button,
+.main-header .user i { color: var(--ei-text) !important; }
+.main-header .language-selector-trigger { border-color: var(--ei-border-strong) !important; }
+
+/* Menú lateral */
+.main-sidebar { background: var(--ei-sidebar) !important; }
+.sidebar-menu .nav-link {
+    color: var(--ei-sidebar-text) !important;
+    border-left: none !important;
+    border-radius: 8px;
+    margin: 1px 10px;
+    padding: 9px 12px !important;
+    font-size: 14px;
+}
+.sidebar-menu .nav-link:hover { background: rgba(255, 255, 255, .07) !important; color: #fff !important; }
+.sidebar-menu .nav-link.active { background: var(--ei-primary) !important; color: #fff !important; }
+
+/* Pie */
+.main-footer { background: transparent !important; border-top: 1px solid var(--ei-border) !important; }
+
+/* =========================================================
+   Componentes ei-*
+   ========================================================= */
+
+/* Contenedor de página */
+.ei-page { max-width: 1440px; margin: 0 auto; padding: 28px 28px 48px; }
+
+/* Encabezado de página: título a la izquierda, acciones a la derecha */
+.ei-page-header {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap; margin-bottom: 20px;
+}
+.ei-title { font-size: 1.6rem; font-weight: 700; color: var(--ei-text); margin: 0; letter-spacing: -.3px; }
+.ei-subtitle { color: var(--ei-muted); font-size: 14px; margin: 4px 0 0; }
+.ei-header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Tarjeta */
+.ei-card {
+    background: var(--ei-surface); border: 1px solid var(--ei-border);
+    border-radius: var(--ei-radius); box-shadow: var(--ei-shadow);
+}
+.ei-card-body { padding: 16px 18px; }
+.ei-card-title { font-size: 15px; font-weight: 700; margin: 0 0 12px; color: var(--ei-text); }
+
+/* Barra de filtros */
+.ei-toolbar {
+    display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;
+    padding: 14px 16px; margin-bottom: 16px;
+}
+.ei-toolbar .ei-field { display: flex; flex-direction: column; gap: 4px; min-width: 150px; flex: 1; }
+.ei-toolbar .ei-field.ei-grow { flex: 3; min-width: 240px; }
+.ei-toolbar label { font-size: 12px; font-weight: 600; color: var(--ei-text-soft); margin: 0; }
+.ei-toolbar-actions { display: flex; gap: 8px; }
+
+/* Buscador con ícono */
+.ei-search { position: relative; }
+.ei-search > i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--ei-muted); pointer-events: none; }
+.ei-search > input { padding-left: 36px !important; }
+.ei-search > .ei-search-clear { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--ei-muted); text-decoration: none; font-size: 18px; line-height: 1; }
+
+/* Campos */
+.ei-input, .ei-select {
+    width: 100%; height: 38px; padding: 6px 12px; font-size: 14px; color: var(--ei-text);
+    background: var(--ei-surface); border: 1px solid var(--ei-border-strong); border-radius: var(--ei-radius-sm);
+}
+
+/* Botones */
+.ei-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 38px; padding: 0 14px; border-radius: var(--ei-radius-sm);
+    font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap;
+    border: 1px solid transparent; cursor: pointer; text-decoration: none;
+    transition: background .15s, border-color .15s, color .15s;
+}
+.ei-btn-sm { height: 32px; padding: 0 10px; font-size: 13px; }
+.ei-btn-primary { background: var(--ei-primary); color: #fff; }
+.ei-btn-primary:hover { background: var(--ei-primary-hover); color: #fff; }
+.ei-btn-secondary { background: var(--ei-surface); color: var(--ei-text); border-color: var(--ei-border-strong); }
+.ei-btn-secondary:hover { background: var(--ei-neutral-soft); color: var(--ei-text); }
+.ei-btn-success { background: var(--ei-success); color: #fff; }
+.ei-btn-success:hover { background: #166534; color: #fff; }
+.ei-btn-danger { background: var(--ei-surface); color: var(--ei-danger); border-color: #fca5a5; }
+.ei-btn-danger:hover { background: var(--ei-danger-soft); color: var(--ei-danger); }
+.ei-btn-ghost { background: transparent; color: var(--ei-text-soft); }
+.ei-btn-ghost:hover { background: var(--ei-neutral-soft); color: var(--ei-text); }
+
+/* Botón de acción solo con ícono */
+.ei-icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; border-radius: var(--ei-radius-sm);
+    border: 1px solid var(--ei-border); background: var(--ei-surface);
+    color: var(--ei-text-soft); cursor: pointer; text-decoration: none; font-size: 15px;
+}
+.ei-icon-btn:hover { background: var(--ei-primary-soft); color: var(--ei-primary); border-color: #bfd3f2; }
+.ei-icon-btn.ei-danger:hover { background: var(--ei-danger-soft); color: var(--ei-danger); border-color: #fca5a5; }
+
+.ei-actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; }
+.ei-actions form { margin: 0; display: inline-flex; }
+
+/* Menú de acciones (dropdown) */
+.ei-menu { font-size: 14px; border: 1px solid var(--ei-border); border-radius: var(--ei-radius-sm); box-shadow: var(--ei-shadow-lg); padding: 6px; }
+.ei-menu .dropdown-item { border-radius: 6px; display: flex; align-items: center; gap: 8px; padding: 7px 10px; }
+.ei-menu form { margin: 0; }
+.ei-menu button.dropdown-item { width: 100%; text-align: left; }
+
+/* Etiquetas de estado */
+.ei-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.ei-badge-success { background: var(--ei-success-soft); color: var(--ei-success); }
+.ei-badge-warning { background: var(--ei-warning-soft); color: var(--ei-warning); }
+.ei-badge-danger  { background: var(--ei-danger-soft);  color: var(--ei-danger); }
+.ei-badge-info    { background: var(--ei-info-soft);    color: var(--ei-info); }
+.ei-badge-neutral { background: var(--ei-neutral-soft); color: var(--ei-neutral); }
+.ei-badge-primary { background: var(--ei-primary-soft); color: var(--ei-primary); }
+
+/* Tabla */
+.ei-table-wrap { overflow-x: auto; border-radius: var(--ei-radius); }
+.ei-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; color: var(--ei-text); margin: 0; }
+.ei-table thead th {
+    position: sticky; top: 0; z-index: 1;
+    background: var(--ei-head); color: var(--ei-text-soft);
+    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px;
+    text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--ei-border); white-space: nowrap;
+}
+.ei-table tbody td { padding: 12px 14px; border-bottom: 1px solid var(--ei-border); vertical-align: middle; }
+.ei-table tbody tr:last-child td { border-bottom: none; }
+.ei-table tbody tr:hover > td { background: #f9fbfe; }
+.ei-table .ei-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ei-table .ei-nowrap { white-space: nowrap; }
+.ei-cell-main { font-weight: 600; color: var(--ei-text); }
+.ei-cell-sub { font-size: 12px; color: var(--ei-muted); margin-top: 2px; }
+.ei-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; color: var(--ei-text-soft); }
+
+/* Estado vacío */
+.ei-empty { text-align: center; padding: 48px 16px; color: var(--ei-muted); }
+.ei-empty i { font-size: 2.4rem; display: block; margin-bottom: 8px; color: #c3cad5; }
+
+/* Pie de tabla (paginación y conteo) */
+.ei-table-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--ei-border); color: var(--ei-muted); font-size: 13px; }
+.ei-table-footer .pagination { margin: 0; }
+.ei-table-footer nav p { display: none; } /* Laravel repite el conteo */
+
+/* =========================================================
+   Bootstrap y elementos sueltos dentro del contenido
+   ========================================================= */
+.content-area .btn { border-radius: var(--ei-radius-sm); font-weight: 600; }
+.content-area .btn-primary { background: var(--ei-primary); border-color: var(--ei-primary); }
+.content-area .btn-primary:hover { background: var(--ei-primary-hover); border-color: var(--ei-primary-hover); }
+.content-area .card { border: 1px solid var(--ei-border); border-radius: var(--ei-radius); box-shadow: var(--ei-shadow); }
+.content-area .alert { border-radius: var(--ei-radius-sm); }
+.content-area .pagination .page-link { border-radius: 6px; margin: 0 2px; color: var(--ei-primary); border-color: var(--ei-border); }
+.content-area .pagination .page-item.active .page-link { background: var(--ei-primary); border-color: var(--ei-primary); color: #fff; }
+
+.content-area .form-control,
+.content-area .form-select,
+.content-area input[type="text"],
+.content-area input[type="number"],
+.content-area input[type="date"],
+.content-area input[type="email"],
+.content-area input[type="search"],
+.content-area input[type="password"],
+.content-area select,
+.content-area textarea { border-color: var(--ei-border-strong); border-radius: var(--ei-radius-sm); }
+.content-area .form-control:focus,
+.content-area .form-select:focus,
+.content-area input:focus,
+.content-area select:focus,
+.content-area textarea:focus { border-color: var(--ei-primary) !important; box-shadow: var(--ei-focus) !important; outline: none; }
+
+/* Títulos de las vistas que aún no usan ei-page-header */
+.content-area h2 {
+    text-align: left !important; font-size: 1.6rem !important; font-weight: 700 !important;
+    color: var(--ei-text) !important; letter-spacing: -.3px;
+}
+
+/* =========================================================
+   Tablas antiguas: mismo aspecto que .ei-table
+   ========================================================= */
+.content-area table.inventory-table, .content-area table.stock-table, .content-area table.salida-table,
+.content-area table.transfer-table, .content-area table.container-table, .content-area table.driver-table,
+.content-area table.warehouse-table, .content-area table.traceability-table, .content-area table.table-users,
+.content-area table.itr-table, .content-area table.imp-table, .content-area table.table {
+    background: var(--ei-surface); border: 1px solid var(--ei-border); border-radius: var(--ei-radius);
+    box-shadow: var(--ei-shadow); border-collapse: separate; border-spacing: 0; overflow: hidden;
+    font-size: 13.5px !important; color: var(--ei-text);
+}
+.content-area table.inventory-table th, .content-area table.stock-table th, .content-area table.salida-table th,
+.content-area table.transfer-table th, .content-area table.container-table th, .content-area table.driver-table th,
+.content-area table.warehouse-table th, .content-area table.traceability-table th, .content-area table.table-users th,
+.content-area table.itr-table th, .content-area table.imp-table th, .content-area table.table > thead > tr > th {
+    background: var(--ei-head) !important; color: var(--ei-text-soft) !important;
+    font-size: 12px !important; font-weight: 600 !important; text-transform: uppercase; letter-spacing: .4px;
+    padding: 11px 12px !important; border: none !important; border-bottom: 1px solid var(--ei-border) !important;
+    white-space: nowrap;
+}
+.content-area table.inventory-table td, .content-area table.stock-table td, .content-area table.salida-table td,
+.content-area table.transfer-table td, .content-area table.container-table td, .content-area table.driver-table td,
+.content-area table.warehouse-table td, .content-area table.traceability-table td, .content-area table.table-users td,
+.content-area table.itr-table td, .content-area table.imp-table td, .content-area table.table td {
+    font-size: 13.5px !important; padding: 11px 12px !important;
+    border-bottom: 1px solid var(--ei-border) !important; vertical-align: middle;
+}
+.content-area table tbody tr:last-child td { border-bottom: none !important; }
+.content-area table tbody tr:hover > td { background-color: #f9fbfe; }
+
+/* Filas con alerta de llegada (importaciones) */
+.content-area tr.row-alert-orange > td { background: #fff7e6 !important; }
+.content-area tr.row-alert-orange > td:first-child { box-shadow: inset 4px 0 0 #f59e0b; }
+.content-area tr.row-alert-red > td { background: #fdecec !important; }
+.content-area tr.row-alert-red > td:first-child { box-shadow: inset 4px 0 0 #dc2626; }
+
+/* =========================================================
+   Stock (vista con secciones que se recargan por AJAX)
+   ========================================================= */
+.content-area .filter-section {
+    border: 1px solid var(--ei-border); border-radius: var(--ei-radius) !important;
+    box-shadow: var(--ei-shadow) !important; padding: 14px 18px !important;
+}
+.content-area .filter-section label { font-size: 13px; font-weight: 600 !important; color: var(--ei-text-soft) !important; }
+.content-area .section-title {
+    font-size: 16px !important; color: var(--ei-text) !important;
+    border-bottom: 1px solid var(--ei-border) !important; margin-top: 28px !important;
+}
+.content-area .section-title i { color: var(--ei-primary); }
+
+/* Títulos h1 de las vistas Bootstrap (liquidación de viajes, rutas, gastos) */
+.content-area h1:not(.ei-title) {
+    font-size: 1.6rem !important; font-weight: 700 !important; color: var(--ei-text) !important; letter-spacing: -.3px;
+}
+
+/* =========================================================
+   Botones parejos dentro de las tablas
+   ========================================================= */
+.ei-btn, .ei-icon-btn { box-sizing: border-box; vertical-align: middle; margin: 0; }
+.ei-btn-sm { height: 32px; min-width: 32px; }
+.ei-btn-icon { width: 32px; padding: 0; }
+.ei-actions .dropdown { display: inline-flex; }
+.ei-actions > * { flex-shrink: 0; }
+
+/* =========================================================
+   Paginación (resources/views/vendor/pagination/ei.blade.php)
+   ========================================================= */
+.ei-pagination { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ei-page-link {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    min-width: 34px; height: 34px; padding: 0 8px; border-radius: var(--ei-radius-sm);
+    border: 1px solid var(--ei-border); background: var(--ei-surface);
+    color: var(--ei-text-soft); font-size: 13px; font-weight: 600; text-decoration: none;
+}
+.ei-page-link:hover { background: var(--ei-primary-soft); color: var(--ei-primary); border-color: #bfd3f2; }
+.ei-page-link.is-active { background: var(--ei-primary); border-color: var(--ei-primary); color: #fff; }
+.ei-page-link.is-disabled { color: #c3cad5; background: var(--ei-surface); cursor: default; }
+.ei-page-link.is-gap { border-color: transparent; background: transparent; cursor: default; }
+.ei-page-link.is-wide { padding: 0 12px; }
+.ei-table-footer { min-height: 58px; }
+
+/* El pie fijo del layout no debe tapar el final del contenido */
+.content-area { padding-bottom: 72px !important; }
+
+/* =========================================================
+   Paletas alternativas (selector en la barra superior).
+   Cada una cambia solo las variables; el resto del diseño no cambia.
+   ========================================================= */
+html[data-theme="verde"] {
+    --ei-primary: #0f766e; --ei-primary-hover: #115e59; --ei-primary-soft: #e3f3f1;
+    --ei-sidebar: #0d2826; --ei-sidebar-text: #a7c4c0;
+    --ei-focus: 0 0 0 3px rgba(15, 118, 110, .2);
+}
+html[data-theme="grafito"] {
+    --ei-primary: #4f46e5; --ei-primary-hover: #4338ca; --ei-primary-soft: #eef0ff;
+    --ei-sidebar: #18181b; --ei-sidebar-text: #a1a1aa;
+    --ei-bg: #f5f5f7;
+    --ei-focus: 0 0 0 3px rgba(79, 70, 229, .2);
+}
+html[data-theme="claro"] {
+    --ei-primary: #0369a1; --ei-primary-hover: #075985; --ei-primary-soft: #e0f2fe;
+    --ei-sidebar: #ffffff; --ei-sidebar-text: #475569;
+    --ei-focus: 0 0 0 3px rgba(3, 105, 161, .2);
+}
+/* Menú claro: texto oscuro, borde y marca en color principal */
+html[data-theme="claro"] .main-sidebar { border-right: 1px solid var(--ei-border); box-shadow: none !important; }
+html[data-theme="claro"] .sidebar-logo,
+html[data-theme="claro"] .sidebar-logo span { color: var(--ei-text) !important; }
+html[data-theme="claro"] .sidebar-menu .nav-link:hover { background: var(--ei-neutral-soft) !important; color: var(--ei-text) !important; }
+html[data-theme="claro"] .sidebar-menu .nav-link.active { background: var(--ei-primary-soft) !important; color: var(--ei-primary) !important; }
+
+/* Selector de paleta */
+.ei-theme-picker .dropdown-menu { min-width: 230px; }
+.ei-theme-option { display: flex; align-items: center; gap: 10px; }
+.ei-theme-swatch { display: inline-flex; width: 34px; height: 20px; border-radius: 5px; overflow: hidden; border: 1px solid var(--ei-border); flex-shrink: 0; }
+.ei-theme-swatch > span { flex: 1; }
+.ei-theme-option .bi-check2 { margin-left: auto; color: var(--ei-primary); visibility: hidden; }
+.ei-theme-option.is-current .bi-check2 { visibility: visible; }
+.ei-theme-trigger { background: transparent; border: 1px solid var(--ei-border-strong); color: var(--ei-text); border-radius: 8px; height: 36px; width: 36px; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; }
+.ei-theme-trigger:hover { background: var(--ei-neutral-soft); }
+
+/* =========================================================
+   Más paletas
+   ========================================================= */
+html[data-theme="verde"]     { --ei-accent: #5eead4; }
+html[data-theme="grafito"]   { --ei-accent: #a5b4fc; }
+html[data-theme="claro"]     { --ei-accent: #0369a1; }
+html[data-theme="esmeralda"] {
+    --ei-primary: #047857; --ei-primary-hover: #065f46; --ei-primary-soft: #e3f6ee;
+    --ei-sidebar: #06231a; --ei-sidebar-text: #a3c9b8; --ei-accent: #6ee7b7;
+    --ei-focus: 0 0 0 3px rgba(4, 120, 87, .2);
+}
+html[data-theme="vino"] {
+    --ei-primary: #9f1239; --ei-primary-hover: #881337; --ei-primary-soft: #fde8ee;
+    --ei-sidebar: #2a0b16; --ei-sidebar-text: #d8b4c0; --ei-accent: #fda4af;
+    --ei-focus: 0 0 0 3px rgba(159, 18, 57, .2);
+}
+html[data-theme="cobre"] {
+    --ei-primary: #c2410c; --ei-primary-hover: #9a3412; --ei-primary-soft: #ffedd5;
+    --ei-sidebar: #231710; --ei-sidebar-text: #d6c2b0; --ei-accent: #fdba74;
+    --ei-bg: #f7f5f2;
+    --ei-focus: 0 0 0 3px rgba(194, 65, 12, .2);
+}
+html[data-theme="purpura"] {
+    --ei-primary: #7c3aed; --ei-primary-hover: #6d28d9; --ei-primary-soft: #f1eafe;
+    --ei-sidebar: #1c1030; --ei-sidebar-text: #c4b5e0; --ei-accent: #c4b5fd;
+    --ei-focus: 0 0 0 3px rgba(124, 58, 237, .2);
+}
+html[data-theme="oceano"] {
+    --ei-primary: #0e7490; --ei-primary-hover: #155e75; --ei-primary-soft: #e0f5fa;
+    --ei-sidebar: #082f3a; --ei-sidebar-text: #a5ccd6; --ei-accent: #67e8f9;
+    --ei-focus: 0 0 0 3px rgba(14, 116, 144, .2);
+}
+html[data-theme="pizarra"] {
+    --ei-primary: #334155; --ei-primary-hover: #1e293b; --ei-primary-soft: #eef1f5;
+    --ei-sidebar: #0f172a; --ei-sidebar-text: #94a3b8; --ei-accent: #cbd5e1;
+    --ei-focus: 0 0 0 3px rgba(51, 65, 85, .22);
+}
+
+/* =========================================================
+   Íconos que siguen la paleta
+   ========================================================= */
+.sidebar-menu .nav-link i { color: var(--ei-accent); transition: color .15s; }
+.sidebar-menu .nav-link.active i { color: inherit; }
+html[data-theme="claro"] .sidebar-menu .nav-link i { color: var(--ei-muted); }
+html[data-theme="claro"] .sidebar-menu .nav-link.active i { color: var(--ei-primary); }
+.main-header .user i, .main-header .user button i, .ei-theme-trigger i { color: var(--ei-primary) !important; }
+.ei-icon-btn { color: var(--ei-primary); }
+.ei-icon-btn.ei-danger { color: var(--ei-danger); }
+
+/* SweetAlert sin color propio: usa la paleta */
+.swal2-styled.swal2-confirm { background-color: var(--ei-primary); }
+.swal2-timer-progress-bar { background: var(--ei-primary); }
+
+/* =========================================================
+   Bootstrap con el diseño y la paleta del sistema
+   (liquidación de viajes, rutas, gastos, informes y formularios)
+   ========================================================= */
+.content-area {
+    --bs-primary: var(--ei-primary);
+    --bs-link-color: var(--ei-primary);
+    --bs-link-hover-color: var(--ei-primary-hover);
+}
+.content-area .btn { min-height: 34px; padding: 6px 14px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.content-area .btn-sm { min-height: 30px; padding: 4px 10px; font-size: 13px; }
+.content-area .btn-group { gap: 8px; flex-wrap: wrap; }
+.content-area .btn-group > .btn,
+.content-area .btn-group > form > .btn { border-radius: var(--ei-radius-sm) !important; margin: 0 !important; }
+
+.content-area .btn-primary,
+.content-area .btn-info { background: var(--ei-primary) !important; border-color: var(--ei-primary) !important; color: #fff !important; }
+.content-area .btn-primary:hover,
+.content-area .btn-info:hover { background: var(--ei-primary-hover) !important; border-color: var(--ei-primary-hover) !important; }
+.content-area .btn-outline-primary,
+.content-area .btn-outline-info { background: var(--ei-surface) !important; color: var(--ei-primary) !important; border-color: var(--ei-border-strong) !important; }
+.content-area .btn-outline-primary:hover,
+.content-area .btn-outline-info:hover { background: var(--ei-primary-soft) !important; border-color: var(--ei-primary) !important; }
+.content-area .btn-secondary,
+.content-area .btn-outline-secondary,
+.content-area .btn-outline-dark,
+.content-area .btn-light { background: var(--ei-surface) !important; color: var(--ei-text) !important; border-color: var(--ei-border-strong) !important; }
+.content-area .btn-secondary:hover,
+.content-area .btn-outline-secondary:hover,
+.content-area .btn-outline-dark:hover,
+.content-area .btn-light:hover { background: var(--ei-neutral-soft) !important; }
+.content-area .btn-success { background: var(--ei-success) !important; border-color: var(--ei-success) !important; color: #fff !important; }
+.content-area .btn-outline-success { background: var(--ei-surface) !important; color: var(--ei-success) !important; border-color: #86efac !important; }
+.content-area .btn-warning { background: var(--ei-warning-soft) !important; color: var(--ei-warning) !important; border-color: #fcd34d !important; }
+.content-area .btn-danger { background: var(--ei-danger) !important; border-color: var(--ei-danger) !important; color: #fff !important; }
+.content-area .btn-outline-danger { background: var(--ei-surface) !important; color: var(--ei-danger) !important; border-color: #fca5a5 !important; }
+.content-area .btn-outline-danger:hover { background: var(--ei-danger-soft) !important; }
+.content-area .btn-link { color: var(--ei-primary) !important; text-decoration: none; font-weight: 600; }
+
+/* Etiquetas Bootstrap como etiquetas suaves */
+.content-area .badge { border-radius: 999px; font-weight: 600; padding: 4px 9px; font-size: 11.5px; letter-spacing: .2px; }
+.content-area .badge.bg-secondary { background: var(--ei-neutral-soft) !important; color: var(--ei-neutral) !important; }
+.content-area .badge.bg-success { background: var(--ei-success-soft) !important; color: var(--ei-success) !important; }
+.content-area .badge.bg-danger { background: var(--ei-danger-soft) !important; color: var(--ei-danger) !important; }
+.content-area .badge.bg-warning { background: var(--ei-warning-soft) !important; color: var(--ei-warning) !important; }
+.content-area .badge.bg-info,
+.content-area .badge.bg-primary { background: var(--ei-primary-soft) !important; color: var(--ei-primary) !important; }
+
+/* Tarjetas, textos y tablas */
+.content-area .card-header { background: var(--ei-head) !important; color: var(--ei-text) !important; border-bottom: 1px solid var(--ei-border) !important; font-weight: 600; padding: 12px 16px; }
+.content-area .card-header.bg-info,
+.content-area .card-header.bg-primary { background: var(--ei-primary-soft) !important; color: var(--ei-primary) !important; }
+.content-area .card.border-info,
+.content-area .card.border-primary { border-color: var(--ei-border) !important; }
+.content-area .text-primary,
+.content-area .text-info { color: var(--ei-primary) !important; }
+.content-area .text-success { color: var(--ei-success) !important; }
+.content-area .text-danger { color: var(--ei-danger) !important; }
+.content-area .table-light { --bs-table-bg: var(--ei-head); }
+.content-area .table-warning { --bs-table-bg: var(--ei-warning-soft); }
+.content-area .form-check-input:checked { background-color: var(--ei-primary); border-color: var(--ei-primary); }
+.content-area .nav-pills .nav-link.active { background: var(--ei-primary); color: #fff; }
+.content-area .nav-tabs .nav-link.active { color: var(--ei-primary); }
+.content-area .progress-bar { background-color: var(--ei-primary); }
+.modal-content { border-radius: var(--ei-radius); border-color: var(--ei-border); }
+.modal .btn-primary { background: var(--ei-primary); border-color: var(--ei-primary); }
+
+/* Indicadores (consolidado de liquidaciones y similares) */
+.ei-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 1px; background: var(--ei-border); }
+.ei-stat { background: var(--ei-surface); padding: 12px 16px; }
+.ei-stat-label { font-size: 12px; color: var(--ei-muted); font-weight: 600; }
+.ei-stat-value { font-size: 17px; font-weight: 700; color: var(--ei-text); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.ei-stat-value.is-positive { color: var(--ei-success); }
+.ei-stat-value.is-negative { color: var(--ei-danger); }
+.ei-stat-highlight { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; background: var(--ei-primary-soft); border-top: 1px solid var(--ei-border); }
+.ei-stat-highlight .ei-stat-value { font-size: 22px; }
+
+/* Ficha de datos (detalle) */
+.ei-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px 24px; padding: 18px; margin: 0; }
+.ei-facts dt { font-size: 11px; color: var(--ei-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+.ei-facts dd { margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var(--ei-text); }
+
+/* Vistas Bootstrap sin .ei-page: mismo ancho y margen que el resto */
+.content-area > .container-fluid { max-width: 1440px; margin: 0 auto; padding: 28px 28px 48px; }
+.content-area > .container-fluid > .d-flex:first-child h1 { margin: 0; }
+
+/* Ajustes de indicadores y tablas dentro de tarjetas */
+.ei-stats { background: var(--ei-surface) !important; gap: 0 !important; }
+.ei-stat { box-shadow: inset -1px -1px 0 var(--ei-border); }
+.content-area .card table.table, .content-area .ei-card table.table { border: none !important; box-shadow: none !important; border-radius: 0 !important; }
+.content-area table.table td.fs-4, .content-area table.table .fs-4 { font-size: 1.35rem !important; }
+.content-area table.table td.fs-5, .content-area table.table .fs-5 { font-size: 1.15rem !important; }
+.content-area .alert-info { background: var(--ei-primary-soft) !important; color: var(--ei-primary) !important; border-color: transparent !important; }
+.content-area .btn-outline-warning { background: var(--ei-surface) !important; color: var(--ei-primary) !important; border-color: var(--ei-border-strong) !important; }
+.content-area .btn-outline-warning:hover { background: var(--ei-primary-soft) !important; border-color: var(--ei-primary) !important; }

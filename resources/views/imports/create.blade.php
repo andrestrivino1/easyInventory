@@ -57,7 +57,7 @@
 
         .form-container input:focus,
         .form-container select:focus {
-            border-color: #4a8af4;
+            border-color: var(--ei-primary);
             outline: none;
             box-shadow: 0 0 4px rgba(74, 138, 244, 0.14);
             background: #fff;
@@ -95,12 +95,12 @@
         }
 
         .file-input-custom:hover {
-            border-color: #4a8af4;
+            border-color: var(--ei-primary);
             background: #fff;
         }
 
         .file-input-custom .file-button {
-            background: #4a8af4;
+            background: var(--ei-primary);
             color: white;
             padding: 6px 12px;
             border-radius: 4px;
@@ -127,7 +127,7 @@
         .btn-cancel {
             background: transparent;
             border: none;
-            color: #4a8af4;
+            color: var(--ei-primary);
             font-size: 15px;
             cursor: pointer;
             text-decoration: underline;
@@ -135,7 +135,7 @@
         }
 
         .btn-save {
-            background: #4a8af4;
+            background: var(--ei-primary);
             color: white;
             border: none;
             padding: 10px 24px;
@@ -146,7 +146,7 @@
         }
 
         .btn-save:hover {
-            background: #2f6fe0;
+            background: var(--ei-primary-hover);
         }
 
         .invalid-feedback {
@@ -161,7 +161,7 @@
             padding: 12px;
             border-radius: 6px;
             margin-bottom: 18px;
-            border-left: 4px solid #4a8af4;
+            border-left: 4px solid var(--ei-primary);
         }
 
         .supplier-info strong {
@@ -236,6 +236,8 @@
                     @error('bl_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
 
+                @include('imports.partials.reception-yard')
+
                 <div class="form-group">
                     <label for="origin">{{ __('common.origen') }}</label>
                     <input type="text" name="origin" id="origin" class="@error('origin') is-invalid @enderror"
@@ -263,55 +265,7 @@
                     @error('arrival_date') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
 
-                <div class="form-group">
-                    <label>{{ __('common.contenedores') }}</label>
-                    <div id="containers-container">
-                        <div class="container-item"
-                            style="border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 15px; background: #f9f9f9;">
-                            <div
-                                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                                <strong style="color: #333;">{{ __('common.contenedor_num') }}1</strong>
-                                <button type="button" class="btn-remove-container"
-                                    style="background: #dc3545; color: white; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; display: none;">{{ __('common.eliminar') }}</button>
-                            </div>
-                            <div class="form-group" style="margin-bottom: 12px;">
-                                <label style="font-size: 13px; margin-bottom: 4px;">{{ __('common.referencia') }}</label>
-                                <input type="text" name="containers[0][reference]" id="container_ref_0" class="form-control"
-                                    style="padding: 8px 12px; font-size: 14px;" />
-                            </div>
-                            <div class="form-group" style="margin-bottom: 12px;">
-                                <label
-                                    style="font-size: 13px; margin-bottom: 4px;">{{ __('common.pdf_informacion_contenedor') }}</label>
-                                <div class="file-input-wrapper">
-                                    <input type="file" name="containers[0][pdf]" id="container_pdf_0" class="file-input"
-                                        style="padding: 6px; font-size: 13px;" accept="application/pdf" />
-                                    <div class="file-input-custom">
-                                        <span class="file-button">{{ __('common.seleccionar_archivo') }}</span>
-                                        <span class="file-name">{{ __('common.ningun_archivo_seleccionado') }}</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <label
-                                    style="font-size: 13px; margin-bottom: 4px;">{{ __('common.pdf_imagenes_contenedor') }}</label>
-                                <div class="file-input-wrapper">
-                                    <input type="file" name="containers[0][image_pdf]" id="container_image_pdf_0"
-                                        class="file-input" style="padding: 6px; font-size: 13px;"
-                                        accept="application/pdf" />
-                                    <div class="file-input-custom">
-                                        <span class="file-button">{{ __('common.seleccionar_archivo') }}</span>
-                                        <span class="file-name">{{ __('common.ningun_archivo_seleccionado') }}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <button type="button" id="add-container-btn"
-                        style="background: #28a745; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; margin-top: 10px;">
-                        <i class="bi bi-plus-circle me-1"></i>{{ __('common.agregar_contenedor') }}
-                    </button>
-                    @error('containers') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                </div>
+                @include('imports.partials.container-items')
 
                 <div class="form-group">
                     <label for="proforma_pdf">{{ __('common.proforma_pdf') }}</label>
@@ -461,71 +415,6 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            let containerCount = 1;
-            const containersContainer = document.getElementById('containers-container');
-            const addContainerBtn = document.getElementById('add-container-btn');
-
-            addContainerBtn.addEventListener('click', function () {
-                const containerHtml = `
-                <div class="container-item" style="border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 15px; background: #f9f9f9;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                        <strong style="color: #333;">{{ __('common.contenedor_num') }}${containerCount + 1}</strong>
-                        <button type="button" class="btn-remove-container" style="background: #dc3545; color: white; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">{{ __('common.eliminar') }}</button>
-                    </div>
-                    <div class="form-group" style="margin-bottom: 12px;">
-                        <label style="font-size: 13px; margin-bottom: 4px;">{{ __('common.referencia') }}</label>
-                        <input type="text" name="containers[${containerCount}][reference]" id="container_ref_${containerCount}" class="form-control" style="padding: 8px 12px; font-size: 14px;" />
-                    </div>
-                    <div class="form-group" style="margin-bottom: 12px;">
-                        <label style="font-size: 13px; margin-bottom: 4px;">{{ __('common.pdf_informacion_contenedor') }}</label>
-                        <div class="file-input-wrapper">
-                            <input type="file" name="containers[${containerCount}][pdf]" id="container_pdf_${containerCount}" class="file-input" style="padding: 6px; font-size: 13px;" accept="application/pdf" />
-                            <div class="file-input-custom">
-                                <span class="file-button">{{ __('common.seleccionar_archivo') }}</span>
-                                <span class="file-name">{{ __('common.ningun_archivo_seleccionado') }}</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                        <label style="font-size: 13px; margin-bottom: 4px;">{{ __('common.pdf_imagenes_contenedor') }}</label>
-                        <div class="file-input-wrapper">
-                            <input type="file" name="containers[${containerCount}][image_pdf]" id="container_image_pdf_${containerCount}" class="file-input" style="padding: 6px; font-size: 13px;" accept="application/pdf" />
-                            <div class="file-input-custom">
-                                <span class="file-button">{{ __('common.seleccionar_archivo') }}</span>
-                                <span class="file-name">{{ __('common.ningun_archivo_seleccionado') }}</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
-                containersContainer.insertAdjacentHTML('beforeend', containerHtml);
-                containerCount++;
-                updateRemoveButtons();
-            });
-
-            function updateRemoveButtons() {
-                const containerItems = containersContainer.querySelectorAll('.container-item');
-                containerItems.forEach((item, index) => {
-                    const removeBtn = item.querySelector('.btn-remove-container');
-                    if (containerItems.length > 1) {
-                        removeBtn.style.display = 'block';
-                        removeBtn.addEventListener('click', function () {
-                            item.remove();
-                            updateRemoveButtons();
-                            // Renumerar contenedores
-                            const remainingItems = containersContainer.querySelectorAll('.container-item');
-                            remainingItems.forEach((itm, idx) => {
-                                itm.querySelector('strong').textContent = `{{ __('common.contenedor_num') }}${idx + 1}`;
-                            });
-                        });
-                    } else {
-                        removeBtn.style.display = 'none';
-                    }
-                });
-            }
-
-            updateRemoveButtons();
-
             // Manejar la visualización de nombres de archivos para inputs de tipo file
             function setupFileInputs() {
                 document.querySelectorAll('.file-input').forEach(function (input) {
@@ -550,13 +439,6 @@
 
             setupFileInputs();
 
-            // Actualizar file inputs cuando se agregan nuevos contenedores
-            const originalClick = addContainerBtn.onclick;
-            addContainerBtn.addEventListener('click', function () {
-                setTimeout(function () {
-                    setupFileInputs();
-                }, 100);
-            });
         });
     </script>
 @endsection

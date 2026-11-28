@@ -64,6 +64,28 @@ Route::middleware(['auth'])->group(function () {
     Route::post('imports/{id}/admin-confirm', [ImportController::class, 'adminConfirm'])->name('imports.admin-confirm');
 });
 
+// LIQUIDACIÓN DE IMPORTACIÓN (admin edita; import_viewer ve e imprime)
+Route::middleware(['auth'])->group(function () {
+    $liquidation = \App\Http\Controllers\ImportLiquidationController::class;
+    Route::get('import-liquidations', [$liquidation, 'index'])->name('import-liquidations.index');
+    // {number}: liquidación de la subpartida (1 por defecto).
+    Route::get('imports/{id}/liquidacion/pdf/{number?}', [$liquidation, 'pdf'])->where('number', '[1-9]')->name('import-liquidations.pdf');
+    Route::get('imports/{id}/liquidacion/{number?}', [$liquidation, 'edit'])->where('number', '[1-9]')->name('import-liquidations.edit');
+    Route::put('imports/{id}/liquidacion/{number?}', [$liquidation, 'update'])->where('number', '[1-9]')->name('import-liquidations.update');
+});
+
+// CORREO: buzón compartido de GoDaddy por IMAP/SMTP (spec 010; solo admin)
+Route::middleware(['auth'])->prefix('correo')->name('mail.')->group(function () {
+    $mail = \App\Http\Controllers\MailController::class;
+    Route::get('/', [$mail, 'index'])->name('index');
+    Route::get('redactar', [$mail, 'compose'])->name('compose');
+    Route::post('enviar', [$mail, 'send'])->name('send');
+    Route::get('probar', [$mail, 'test'])->name('test');
+    Route::get('mensaje/{uid}', [$mail, 'show'])->whereNumber('uid')->name('show');
+    Route::get('mensaje/{uid}/cuerpo', [$mail, 'body'])->whereNumber('uid')->name('body');
+    Route::get('mensaje/{uid}/adjunto/{index}', [$mail, 'attachment'])->whereNumber('uid')->whereNumber('index')->name('attachment');
+});
+
 // ITR MODULE (admin, funcionario, proveedor_itr)
 use App\Http\Controllers\ItrController;
 Route::middleware(['auth'])->group(function () {
@@ -81,6 +103,12 @@ Route::get('drivers/{driver}/social-security-pdf', [App\Http\Controllers\DriverC
 Route::get('drivers/{driver}/photo', [App\Http\Controllers\DriverController::class, 'viewPhoto'])->name('drivers.photo');
 Route::get('drivers/{driver}/vehicle-photo', [App\Http\Controllers\DriverController::class, 'viewVehiclePhoto'])->name('drivers.vehicle-photo');
 Route::resource('drivers', App\Http\Controllers\DriverController::class);
+// ADMIN/FUNCIONARIO: repartir las cajas de un contenedor importado entre bodegas de clientes (spec 009, US5b).
+// Antes del resource para que "importados" no se tome como {container}.
+Route::middleware(['auth'])->group(function () {
+    Route::get('containers/importados/{importContainer}/asignar', [App\Http\Controllers\ContainerController::class, 'importAllocation'])->name('containers.import-allocation');
+    Route::post('containers/importados/{importContainer}/asignar', [App\Http\Controllers\ContainerController::class, 'importAllocationUpdate'])->name('containers.import-allocation.update');
+});
 Route::resource('containers', App\Http\Controllers\ContainerController::class);
 
 // Fix for logout via GET

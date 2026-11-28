@@ -63,6 +63,10 @@ class BlockImporterAccess
                     'imports.view',
                     'imports.download',
                     'imports.report',
+                    // Liquidación de importación: solo ver e imprimir (editar queda fuera)
+                    'import-liquidations.index',
+                    'import-liquidations.edit',
+                    'import-liquidations.pdf',
                     'language.switch',
                     'home',
                     'logout'

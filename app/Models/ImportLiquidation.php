@@ -1,0 +1,200 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+/** Liquidación de una importación (no confundir con la liquidación de viajes). */
+class ImportLiquidation extends Model
+{
+    use SoftDeletes;
+
+    public const INCOTERMS = ['FOB', 'CFR', 'CIF'];
+
+    /** Gastos de nacionalización (COP) => etiqueta del formato. */
+    public const COST_FIELDS = [
+        'taxes' => 'IMPUESTOS',
+        'port' => 'PUERTO',
+        'destination_costs' => 'G DESTINO',
+        'warehouse_cost' => 'BODEGA',
+        'jyp_cost' => 'JYP',
+        'bank_costs' => 'G BANCARIOS',
+        'customs_agency' => 'AGENCIA',
+        'land_freight' => 'FLETE TERRESTRE',
+        'other_costs' => 'OTROS GASTOS',
+    ];
+
+    protected $fillable = [
+        'import_id',
+        'number',
+        'subheading',
+        'incoterm',
+        'trm',
+        'freight_trm',
+        'liquidation_date',
+        'prepared_by_user_id',
+        'warehouse_label',
+        'taxes',
+        'port',
+        'destination_costs',
+        'warehouse_cost',
+        'jyp_cost',
+        'bank_costs',
+        'customs_agency',
+        'land_freight',
+        'other_costs',
+        'notes',
+        'calculated_snapshot',
+        'calculated_at',
+    ];
+
+    protected $casts = [
+        'number' => 'integer',
+        'trm' => 'float',
+        'freight_trm' => 'float',
+        'liquidation_date' => 'date',
+        'taxes' => 'float',
+        'port' => 'float',
+        'destination_costs' => 'float',
+        'warehouse_cost' => 'float',
+        'jyp_cost' => 'float',
+        'bank_costs' => 'float',
+        'customs_agency' => 'float',
+        'land_freight' => 'float',
+        'other_costs' => 'float',
+        'calculated_snapshot' => 'array',
+        'calculated_at' => 'datetime',
+    ];
+
+    public function import()
+    {
+        return $this->belongsTo(Import::class);
+    }
+
+    public function preparedBy()
+    {
+        return $this->belongsTo(User::class, 'prepared_by_user_id');
+    }
+
+    public function totalCosts(): float
+    {
+        return (float) array_sum(array_map(fn ($field) => (float) $this->{$field}, array_keys(self::COST_FIELDS)));
+    }
+
+    /** "Liquidación 2 · Subpartida 7005.29" */
+    public static function titleFor(int $number, ?string $subheading = null): string
+    {
+        return 'Liquidación ' . $number . ($subheading ? ' · Subpartida ' . $subheading : '');
+    }
+
+    public function getTitleAttribute(): string
+    {
+        return self::titleFor((int) ($this->number ?: 1), $this->subheading);
+    }
+
+    /**
+     * Contenedores con referencias de esta liquidación. La 1 incluye además los
+     * contenedores sin referencias, para que el aviso de "faltan cantidades" salga.
+     */
+    public static function containersFor(Import $import, int $number)
+    {
+        return $import->containers
+            ->map(function ($container) use ($number) {
+                $items = $container->items->filter(fn ($item) => ((int) $item->liquidation_number ?: 1) === $number)->values();
+
+                return $items->isNotEmpty() || ($number === 1 && $container->items->isEmpty())
+                    ? ['container' => $container, 'items' => $items]
+                    : null;
+            })
+            ->filter()
+            ->values();
+    }
+
+    /** Entrada del calculador con las referencias de esta liquidación. */
+    public function calculatorInput(Import $import): array
+    {
+        return [
+            'incoterm' => $this->incoterm ?: 'FOB',
+            'trm' => (float) $this->trm,
+            'freight_trm' => $this->freight_trm === null ? null : (float) $this->freight_trm,
+            'costs' => $this->totalCosts(),
+            'containers' => self::containersFor($import, (int) ($this->number ?: 1))->map(fn ($row) => [
+                'id' => $row['container']->id,
+                'freight' => (float) $row['container']->freight_usd,
+                'insurance' => (float) $row['container']->insurance_usd,
+                'fraction' => (float) ($row['container']->fraction ?: 1),
+                'boxes' => $row['container']->total_boxes,
+                'items' => $row['items']->map(fn ($item) => [
+                    'id' => $item->id,
+                    'boxes' => $item->boxes,
+                    'sheets' => $item->total_sheets,
+                    'fob' => (float) $item->fob_usd,
+                ])->all(),
+            ])->all(),
+        ];
+    }
+
+    /** Huella de las cantidades de una liquidación, para detectar cambios posteriores. */
+    public static function signature(Import $import, int $number = 1): string
+    {
+        return md5(json_encode(self::containersFor($import, $number)->sortBy(fn ($row) => $row['container']->id)->map(fn ($row) => [
+            (int) $row['container']->id,
+            (float) ($row['container']->fraction ?: 1),
+            $row['container']->total_boxes,
+            $row['items']->sortBy('id')->map(fn ($item) => [
+                (int) $item->id, (int) $item->product_id, $item->boxes, $item->sheets_per_box,
+            ])->values()->all(),
+        ])->values()->all()));
+    }
+
+    /** 'pendiente' | 'liquidada' | 'cambio' de una liquidación. */
+    public static function statusFor(Import $import, int $number = 1): string
+    {
+        $liquidation = $import->liquidationFor($number);
+
+        if (! $liquidation || ! $liquidation->calculated_at) {
+            return 'pendiente';
+        }
+
+        $saved = $liquidation->calculated_snapshot['signature'] ?? null;
+
+        if ($saved === self::signature($import, $number)) {
+            return 'liquidada';
+        }
+
+        // Guardadas antes de las subpartidas y el medio contenedor: siguen al día
+        // si todo va a la liquidación 1 y todos los contenedores son completos.
+        $unchangedLegacy = $number === 1
+            && $saved === self::legacySignature($import)
+            && $import->containers->every(fn ($c) => (float) ($c->fraction ?: 1) === 1.0)
+            && $import->containers->flatMap->items->every(fn ($i) => ((int) $i->liquidation_number ?: 1) === 1);
+
+        return $unchangedLegacy ? 'liquidada' : 'cambio';
+    }
+
+    /** Huella con la que se guardaban las liquidaciones antes de la segunda revisión. */
+    private static function legacySignature(Import $import): string
+    {
+        return md5(json_encode($import->containers->sortBy('id')->map(fn ($container) => [
+            (int) $container->id,
+            $container->items->sortBy('id')->map(fn ($item) => [
+                (int) $item->id, (int) $item->product_id, $item->boxes, $item->sheets_per_box,
+            ])->values()->all(),
+        ])->values()->all()));
+    }
+
+    /** Estado de la importación: el peor de sus liquidaciones (cambio > pendiente > liquidada). */
+    public static function importStatus(Import $import): string
+    {
+        $statuses = array_map(fn ($n) => self::statusFor($import, $n), $import->liquidationNumbers());
+
+        foreach (['cambio', 'pendiente'] as $status) {
+            if (in_array($status, $statuses, true)) {
+                return $status;
+            }
+        }
+
+        return 'liquidada';
+    }
+}

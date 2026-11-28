@@ -82,6 +82,7 @@ class Import extends Model
         'commercial_invoice_number',
         'proforma_invoice_number',
         'bl_number',
+        'reception_yard',
         'container_ref',
         'container_pdf',
         'proforma_pdf',
@@ -125,6 +126,74 @@ class Import extends Model
     public function deliveredToTransportByUser()
     {
         return $this->belongsTo(User::class, 'delivered_to_transport_by_user_id');
+    }
+
+    /** Relaciones que necesitan los listados (contenedores, referencias, bodegas, ITR). */
+    public const LIST_RELATIONS = [
+        'user',
+        'containers.items.product',
+        'containers.items.allocations.stockContainer',
+        'itr',
+        'liquidations',
+    ];
+
+    public const ALERT_ORANGE_DAYS = 10;
+    public const ALERT_RED_DAYS = 5;
+
+    /**
+     * Bodegas de recepción (patio/agencia donde se descarga). Lista fija: no son
+     * bodegas de clientes (spec 009, US5a).
+     */
+    public const RECEPTION_YARDS = ['OPERACIONES JC', 'SÁBANA CARGO', 'LOGISER 365'];
+
+    /** Una liquidación por subpartida arancelaria (spec 009, US7). */
+    public function liquidations()
+    {
+        return $this->hasMany(ImportLiquidation::class)->orderBy('number');
+    }
+
+    /**
+     * Liquidaciones de la importación: las que eligen sus referencias
+     * (Liquidación 1, 2 o 3). Si todas están en la 1, hay una sola.
+     */
+    public function liquidationNumbers(): array
+    {
+        $numbers = $this->containers->flatMap->items
+            ->map(fn ($item) => (int) $item->liquidation_number ?: 1)
+            ->unique()->sort()->values()->all();
+
+        return $numbers ?: [1];
+    }
+
+    public function liquidationFor(int $number): ?ImportLiquidation
+    {
+        return $this->liquidations->firstWhere('number', $number);
+    }
+
+    public function containerItems()
+    {
+        return $this->hasManyThrough(ImportContainerItem::class, ImportContainer::class);
+    }
+
+    public function pendingAllocationContainersCount(): int
+    {
+        return $this->containers->filter->isPendingAllocation()->count();
+    }
+
+    /** 'red' | 'orange' | null según los días que faltan para la llegada. */
+    public function arrivalAlertLevel(): ?string
+    {
+        if (! $this->arrival_date || $this->actual_arrival_date || $this->received_at || $this->isAdminConfirmed()) {
+            return null;
+        }
+
+        $days = now()->startOfDay()->diffInDays(\Carbon\Carbon::parse($this->arrival_date)->startOfDay(), false);
+
+        if ($days <= self::ALERT_RED_DAYS) {
+            return 'red';
+        }
+
+        return $days <= self::ALERT_ORANGE_DAYS ? 'orange' : null;
     }
 
     public function itr()

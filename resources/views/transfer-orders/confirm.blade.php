@@ -94,7 +94,7 @@
     transition: box-shadow .15s, border-color .15s;
 }
 .input-field input:focus {
-    border-color: #4a8af4;
+    border-color: var(--ei-primary);
     outline: none;
     box-shadow: 0 0 4px rgba(74,138,244,0.14);
 }
@@ -115,7 +115,7 @@
 .btn-cancel {
     background: transparent;
     border: none;
-    color: #4a8af4;
+    color: var(--ei-primary);
     font-size: 15px;
     cursor: pointer;
     text-decoration: underline;

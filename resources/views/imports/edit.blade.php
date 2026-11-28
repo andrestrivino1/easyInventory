@@ -51,7 +51,7 @@
     }
     .form-container input:focus,
     .form-container select:focus {
-        border-color: #4a8af4;
+        border-color: var(--ei-primary);
         outline: none;
         box-shadow: 0 0 4px rgba(74,138,244,0.14);
         background: #fff;
@@ -82,14 +82,14 @@
     .btn-cancel {
         background: transparent;
         border: none;
-        color: #4a8af4;
+        color: var(--ei-primary);
         font-size: 15px;
         cursor: pointer;
         text-decoration: underline;
         font-weight: 500;
     }
     .btn-save {
-        background: #4a8af4;
+        background: var(--ei-primary);
         color: white;
         border: none;
         padding: 10px 24px;
@@ -99,7 +99,7 @@
         font-size: 15px;
     }
     .btn-save:hover {
-        background: #2f6fe0;
+        background: var(--ei-primary-hover);
     }
     .invalid-feedback {
         color: #d60000;
@@ -118,7 +118,7 @@
         <form action="{{ route('imports.update', $import->id) }}" method="POST" enctype="multipart/form-data" autocomplete="off">
             @csrf
             @method('PUT')
-            <div class="supplier-info" style="background: #e7f3ff; padding: 12px; border-radius: 6px; margin-bottom: 18px; border-left: 4px solid #4a8af4;">
+            <div class="supplier-info" style="background: #e7f3ff; padding: 12px; border-radius: 6px; margin-bottom: 18px; border-left: 4px solid var(--ei-primary);">
                 <strong>Proveedor:</strong> {{ $import->user->name ?? $import->user->email }}
             </div>
 
@@ -146,6 +146,8 @@
                 @error('bl_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
             </div>
 
+            @include('imports.partials.reception-yard')
+
             <div class="form-group">
                 <label for="origin">Origen *</label>
                 <input type="text" name="origin" id="origin" class="@error('origin') is-invalid @enderror translate-field" value="{{ old('origin', $import->origin) }}" placeholder="Ej: China, Estados Unidos..." required />
@@ -170,63 +172,7 @@
                 @error('arrival_date') <div class="invalid-feedback">{{ $message }}</div> @enderror
             </div>
 
-            <div class="form-group">
-                <label>Contenedores *</label>
-                <div id="containers-container">
-                    @if($import->containers && $import->containers->count() > 0)
-                        @foreach($import->containers as $index => $container)
-                            <div class="container-item" data-container-id="{{ $container->id }}" style="border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 15px; background: #f9f9f9;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                                    <strong style="color: #333;">Contenedor #{{ $index + 1 }}</strong>
-                                    <button type="button" class="btn-remove-container" style="background: #dc3545; color: white; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">Eliminar</button>
-                                </div>
-                                <input type="hidden" name="containers[{{ $index }}][id]" value="{{ $container->id }}">
-                                <div class="form-group" style="margin-bottom: 12px;">
-                                    <label style="font-size: 13px; margin-bottom: 4px;">Referencia *</label>
-                                    <input type="text" name="containers[{{ $index }}][reference]" id="container_ref_edit_{{ $index }}" class="form-control translate-field" style="padding: 8px 12px; font-size: 14px;" value="{{ old('containers.'.$index.'.reference', $container->reference) }}" required />
-                                </div>
-                                <div class="form-group" style="margin-bottom: 12px;">
-                                    <label style="font-size: 13px; margin-bottom: 4px;">PDF con Información del Contenedor</label>
-                                    @if($container->pdf_path)
-                                        <div><a href="{{ route('imports.view', [$import->id, 'container_'.$container->id.'_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a></div>
-                                    @endif
-                                    <input type="file" name="containers[{{ $index }}][pdf]" class="form-control" style="padding: 6px; font-size: 13px; margin-top: 8px;" accept="application/pdf" />
-                                </div>
-                                <div class="form-group" style="margin-bottom: 0;">
-                                    <label style="font-size: 13px; margin-bottom: 4px;">PDF con Imágenes del Contenedor</label>
-                                    @if($container->image_pdf_path)
-                                        <div><a href="{{ route('imports.view', [$import->id, 'container_'.$container->id.'_image_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF de imágenes actual</a></div>
-                                    @endif
-                                    <input type="file" name="containers[{{ $index }}][image_pdf]" class="form-control" style="padding: 6px; font-size: 13px; margin-top: 8px;" accept="application/pdf" />
-                                </div>
-                            </div>
-                        @endforeach
-                    @else
-                        <div class="container-item" style="border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 15px; background: #f9f9f9;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                                <strong style="color: #333;">Contenedor #1</strong>
-                                <button type="button" class="btn-remove-container" style="background: #dc3545; color: white; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; display: none;">Eliminar</button>
-                            </div>
-                            <div class="form-group" style="margin-bottom: 12px;">
-                                <label style="font-size: 13px; margin-bottom: 4px;">Referencia *</label>
-                                <input type="text" name="containers[0][reference]" id="container_ref_edit_0" class="form-control translate-field" style="padding: 8px 12px; font-size: 14px;" required />
-                            </div>
-                            <div class="form-group" style="margin-bottom: 12px;">
-                                <label style="font-size: 13px; margin-bottom: 4px;">PDF con Información del Contenedor</label>
-                                <input type="file" name="containers[0][pdf]" class="form-control" style="padding: 6px; font-size: 13px;" accept="application/pdf" />
-                            </div>
-                            <div class="form-group" style="margin-bottom: 0;">
-                                <label style="font-size: 13px; margin-bottom: 4px;">PDF con Imágenes del Contenedor</label>
-                                <input type="file" name="containers[0][image_pdf]" class="form-control" style="padding: 6px; font-size: 13px;" accept="application/pdf" />
-                            </div>
-                        </div>
-                    @endif
-                </div>
-                <button type="button" id="add-container-btn" style="background: #28a745; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500;">
-                    <i class="bi bi-plus-circle me-1"></i>Agregar Contenedor
-                </button>
-                @error('containers') <div class="invalid-feedback">{{ $message }}</div> @enderror
-            </div>
+            @include('imports.partials.container-items')
 
             <div class="form-group">
                 <label for="proforma_pdf">Proforma Invoice (PDF)</label>
@@ -332,61 +278,6 @@
     </div>
 </div>
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    let containerCount = {{ $import->containers ? $import->containers->count() : 1 }};
-    const containersContainer = document.getElementById('containers-container');
-    const addContainerBtn = document.getElementById('add-container-btn');
-    
-    addContainerBtn.addEventListener('click', function() {
-        const containerHtml = `
-            <div class="container-item" style="border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 15px; background: #f9f9f9;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                    <strong style="color: #333;">Contenedor #${containerCount + 1}</strong>
-                    <button type="button" class="btn-remove-container" style="background: #dc3545; color: white; border: none; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">Eliminar</button>
-                </div>
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label style="font-size: 13px; margin-bottom: 4px;">Referencia *</label>
-                    <input type="text" name="containers[${containerCount}][reference]" id="container_ref_edit_${containerCount}" class="form-control translate-field" style="padding: 8px 12px; font-size: 14px;" required />
-                </div>
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label style="font-size: 13px; margin-bottom: 4px;">PDF con Información del Contenedor</label>
-                    <input type="file" name="containers[${containerCount}][pdf]" class="form-control" style="padding: 6px; font-size: 13px;" accept="application/pdf" />
-                </div>
-                <div class="form-group" style="margin-bottom: 0;">
-                    <label style="font-size: 13px; margin-bottom: 4px;">PDF con Imágenes del Contenedor</label>
-                    <input type="file" name="containers[${containerCount}][image_pdf]" class="form-control" style="padding: 6px; font-size: 13px;" accept="application/pdf" />
-                </div>
-            </div>
-        `;
-        containersContainer.insertAdjacentHTML('beforeend', containerHtml);
-        containerCount++;
-        updateRemoveButtons();
-    });
-    
-    function updateRemoveButtons() {
-        const containerItems = containersContainer.querySelectorAll('.container-item');
-        containerItems.forEach((item, index) => {
-            const removeBtn = item.querySelector('.btn-remove-container');
-            if (containerItems.length > 1) {
-                removeBtn.style.display = 'block';
-                removeBtn.addEventListener('click', function() {
-                    item.remove();
-                    updateRemoveButtons();
-                    // Renumerar contenedores
-                    const remainingItems = containersContainer.querySelectorAll('.container-item');
-                    remainingItems.forEach((itm, idx) => {
-                        itm.querySelector('strong').textContent = `Contenedor #${idx + 1}`;
-                    });
-                });
-            } else {
-                removeBtn.style.display = 'none';
-            }
-        });
-    }
-    
-    updateRemoveButtons();
-});
-
 // Función auxiliar para traducir texto usando Google Translate
 async function translateText(text) {
     if (!text || text.trim() === '') return null;
@@ -470,7 +361,7 @@ async function translateAllToChinese() {
     }
     
     // 4. Traducir valores de inputs que tengan texto
-    const textInputs = document.querySelectorAll('input[type="text"], textarea');
+    const textInputs = document.querySelectorAll('input[type="text"]:not([data-no-translate]), textarea');
     for (const input of textInputs) {
         if (input.value && input.value.trim() !== '') {
             const translated = await translateText(input.value);

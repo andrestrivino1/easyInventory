@@ -15,7 +15,12 @@
     <!-- Bootstrap 5 (CSS + Icons, vía CDN — usado por módulo Liquidación de Viajes) -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    @include('partials.brand-head')
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Capa visual común (va al final para ganar a Bootstrap y app.css) -->
+    <!-- Aplica la paleta guardada antes de pintar, para que no parpadee -->
+    <script>try { var t = localStorage.getItem('ei-theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
+    <link href="{{ asset('css/theme.css') }}?v={{ filemtime(public_path('css/theme.css')) }}" rel="stylesheet">
 </head>
 
 <body>
@@ -23,7 +28,7 @@
             class="bi bi-list"></i></button>
     <aside class="main-sidebar">
         <div class="sidebar-logo">
-            <img src="{{ asset('public/logo.png') }}" alt="Logo" style="width:36px;height:36px;object-fit:contain;">
+            <img src="{{ asset('logo.png') }}" alt="Logo" style="width:36px;height:36px;object-fit:contain;">
             <span style="display:flex;flex-direction:column;line-height:1.13;">
                 <span style="font-weight:bold;font-size:1em;">VIDRIOS J&amp;P S.A.S.</span>
                 <span style="font-size:11px;font-weight:500;margin-top:1px;color:#cfd8dc;">NIT: 901.701.161-4</span>
@@ -46,24 +51,24 @@
             @elseif($isPlacas)
                 <li><a class="nav-link {{ request()->routeIs('liquidaciones.*') ? 'active' : '' }}" href="{{ route('liquidaciones.index') }}"><i class="bi bi-cash-coin"></i> Liquidación de Viajes</a></li>
             @elseif(!$isImporter && !$isImportViewer)
-                <li><a class="nav-link {{ request()->is('/') ? 'active' : '' }}" href="{{ route('home') }}"><i
+                <li><a class="nav-link {{ request()->is('/') || request()->routeIs('home') ? 'active' : '' }}" href="{{ route('home') }}"><i
                             class="bi bi-bar-chart"></i> {{ __('common.movimientos') }}</a></li>
-                <li><a class="nav-link" href="{{ route('products.index') }}"><i class="bi bi-bag"></i>
+                <li><a class="nav-link {{ request()->routeIs('products.*') ? 'active' : '' }}" href="{{ route('products.index') }}"><i class="bi bi-bag"></i>
                         {{ __('common.productos') }}</a></li>
                 @if($user && $user->rol === 'admin')
-                    <li><a class="nav-link" href="{{ route('warehouses.index') }}"><i class="bi bi-building"></i>
+                    <li><a class="nav-link {{ request()->routeIs('warehouses.*') ? 'active' : '' }}" href="{{ route('warehouses.index') }}"><i class="bi bi-building"></i>
                             {{ __('common.bodegas') }}</a></li>
                 @endif
-                <li><a class="nav-link" href="{{ route('transfer-orders.index') }}"><i class="bi bi-arrow-left-right"></i>
+                <li><a class="nav-link {{ request()->routeIs('transfer-orders.*') ? 'active' : '' }}" href="{{ route('transfer-orders.index') }}"><i class="bi bi-arrow-left-right"></i>
                         {{ __('common.transferencias') }}</a></li>
-                <li><a class="nav-link" href="{{ route('salidas.index') }}"><i class="bi bi-box-arrow-right"></i>
+                <li><a class="nav-link {{ request()->routeIs('salidas.*') ? 'active' : '' }}" href="{{ route('salidas.index') }}"><i class="bi bi-box-arrow-right"></i>
                         {{ __('common.salidas') }}</a></li>
                 @if($isPabloRojas || $isFuncionario)
-                    <li><a class="nav-link" href="{{ route('drivers.index') }}"><i class="bi bi-truck"></i>
+                    <li><a class="nav-link {{ request()->routeIs('drivers.*') ? 'active' : '' }}" href="{{ route('drivers.index') }}"><i class="bi bi-truck"></i>
                             {{ __('common.conductores') }}</a></li>
                 @endif
                 @if($isPabloRojas || $isFuncionario || $isClienteFuncionario)
-                    <li><a class="nav-link" href="{{ route('containers.index') }}"><i class="bi bi-box"></i>
+                    <li><a class="nav-link {{ request()->routeIs('containers.*') ? 'active' : '' }}" href="{{ route('containers.index') }}"><i class="bi bi-box"></i>
                             {{ __('common.contenedores') }}</a></li>
                 @endif
                 <li><a class="nav-link {{ request()->routeIs('stock.*') ? 'active' : '' }}"
@@ -78,6 +83,12 @@
                         href="{{ $user->rol === 'admin' ? route('imports.index') : ($user->rol === 'funcionario' ? route('imports.funcionario-index') : ($user->rol === 'import_viewer' ? route('imports.viewer-index') : route('imports.provider-index'))) }}"><i
                             class="bi bi-upload"></i> {{ __('common.importacion') }}</a></li>
             @endif
+            @if($user && in_array($user->rol, ['admin', 'import_viewer']))
+                <li><a class="nav-link {{ request()->routeIs('import-liquidations.*') ? 'active' : '' }}" href="{{ route('import-liquidations.index') }}"><i class="bi bi-calculator"></i> Liquidación importación</a></li>
+            @endif
+            @if($user && $user->rol === 'admin')
+                <li><a class="nav-link {{ request()->routeIs('mail.*') ? 'active' : '' }}" href="{{ route('mail.index') }}"><i class="bi bi-envelope"></i> Correo</a></li>
+            @endif
             @if($user && in_array($user->rol, ['admin', 'funcionario']))
                 <li><a class="nav-link {{ request()->routeIs('itrs.*') ? 'active' : '' }}" href="{{ route('itrs.index') }}"><i class="bi bi-box-seam"></i> ITR (Desembalaje)</a></li>
             @endif
@@ -86,7 +97,7 @@
                         Liquidación de Viajes</a></li>
                 <li><a class="nav-link {{ request()->routeIs('liquidaciones.reportes.*') ? 'active' : '' }}" href="{{ route('liquidaciones.reportes.index') }}"><i class="bi bi-bar-chart-line"></i>
                         Informes</a></li>
-                <li><a class="nav-link" href="{{ route('users.index') }}"><i class="bi bi-person"></i>
+                <li><a class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}" href="{{ route('users.index') }}"><i class="bi bi-person"></i>
                         {{ __('common.usuarios') }}</a></li>
             @endif
         </ul>
@@ -94,6 +105,7 @@
     <header class="main-header">
         <span class="page-title">{{ __('common.panel_inventario') }}</span>
         <div style="display: flex; align-items: center; gap: 20px; margin-left: auto;">
+            @include('partials.theme-picker')
             <!-- Language Selector -->
             <div class="language-selector">
                 <div class="language-selector-wrapper">
@@ -107,7 +119,7 @@
                     </select>
                     <div class="language-selector-trigger" id="languageTrigger">
                         <span class="flag-display" id="selectedFlag">
-                            <img src="{{ asset('public/images/flags/' . (app()->getLocale() == 'es' ? 'colombia' : (app()->getLocale() == 'en' ? 'usa' : 'china')) . '.png') }}"
+                            <img src="{{ asset('images/flags/' . (app()->getLocale() == 'es' ? 'colombia' : (app()->getLocale() == 'en' ? 'usa' : 'china')) . '.png') }}"
                                 alt="Flag" />
                         </span>
                         <span
@@ -116,17 +128,17 @@
                     </div>
                     <div class="language-selector-dropdown" id="languageDropdown">
                         <div class="language-selector-option" data-value="es">
-                            <span class="flag-option"><img src="{{ asset('public/images/flags/colombia.png') }}"
+                            <span class="flag-option"><img src="{{ asset('images/flags/colombia.png') }}"
                                     alt="Colombia" /></span>
                             <span>{{ __('common.espanol') }}</span>
                         </div>
                         <div class="language-selector-option" data-value="en">
-                            <span class="flag-option"><img src="{{ asset('public/images/flags/usa.png') }}"
+                            <span class="flag-option"><img src="{{ asset('images/flags/usa.png') }}"
                                     alt="USA" /></span>
                             <span>{{ __('common.ingles') }}</span>
                         </div>
                         <div class="language-selector-option" data-value="zh">
-                            <span class="flag-option"><img src="{{ asset('public/images/flags/china.png') }}"
+                            <span class="flag-option"><img src="{{ asset('images/flags/china.png') }}"
                                     alt="China" /></span>
                             <span>{{ __('common.chino') }}</span>
                         </div>
@@ -148,14 +160,22 @@
     <main class="content-area">
         @yield('content')
     </main>
+    @include('partials.about-modal')
     <footer class="main-footer">
-        <div><span class="text-muted">&copy; 2026 VIDRIOS J&P S.A.S.</span> <span class="ms-3 text-muted">v1.0.0</span>
+        <div class="d-flex align-items-center">
+            @include('partials.developer-credit')
+            <span class="text-muted">&copy; 2026 VIDRIOS J&P S.A.S.</span>
+            <a href="#about-system" class="ms-3 text-muted text-decoration-none" title="{{ __('common.acerca_del_sistema') }}"
+                data-bs-toggle="modal" data-bs-target="#about-system" data-about-link><i class="bi bi-info-circle"></i>
+                v{{ config('app.version') }}</a>
         </div>
     </footer>
     <script src="{{ asset('js/app.js') }}?v={{ file_exists(public_path('js/app.js')) ? filemtime(public_path('js/app.js')) : config('app.version', '1') }}"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     @yield('scripts')
+    @include('partials.scripts.confirm-delete')
+    @include('partials.scripts.table-filter')
     @include('partials.scripts.session-manager')
     @include('partials.scripts.language-selector')
 </body>

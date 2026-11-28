@@ -1,0 +1,349 @@
+{{--
+    Tabla de importaciones para todos los roles (admin, funcionario, visualizador
+    y proveedor). Columnas esenciales a la vista, el resto en un detalle
+    desplegable, y una acción principal según la etapa y el rol.
+
+    Las acciones del funcionario (confirmar arribo, entregado a transporte,
+    actualizar fecha) llaman a los modales definidos en funcionario-index.
+--}}
+@php
+    $role = Auth::user()->rol;
+    $isAdmin = $role === 'admin';
+    $isFuncionario = $role === 'funcionario';
+    $isViewer = $role === 'import_viewer';
+    $isImporter = $role === 'importer';
+    // El funcionario y el proveedor no ven información de precios ni crédito.
+    $showCredit = !$isFuncionario;
+    $showLiquidation = $isAdmin || $isViewer;
+    $canReport = $isAdmin || $isFuncionario || $isViewer;
+    $columns = $showCredit ? 8 : 7;
+@endphp
+
+<style>
+    .imp-toggle { border: none; background: none; color: var(--ei-primary); padding: 0 4px; font-size: 16px; line-height: 1; cursor: pointer; }
+    .imp-toggle i { display: inline-block; transition: transform .15s; }
+    .imp-toggle[aria-expanded="true"] i { transform: rotate(90deg); }
+    .imp-progress { background: var(--ei-neutral-soft); border-radius: 6px; height: 6px; margin-top: 6px; width: 110px; overflow: hidden; }
+    .imp-progress > div { height: 100%; background: var(--ei-success); }
+    .ei-table tr.row-admin-confirmed > td { color: var(--ei-muted); }
+    .imp-detail > td { background: #fafbfd !important; padding: 14px 18px 18px 46px !important; }
+    .imp-detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 20px; margin: 0 0 12px; }
+    .imp-detail-grid dt { font-size: 11px; color: var(--ei-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+    .imp-detail-grid dd { margin: 0; font-size: 13px; word-break: break-word; }
+    .imp-detail h6 { font-size: 11px; font-weight: 700; color: var(--ei-text-soft); text-transform: uppercase; letter-spacing: .3px; margin: 10px 0 6px; }
+    .imp-files { display: flex; flex-wrap: wrap; gap: 6px; }
+    .imp-files a { background: var(--ei-primary-soft); color: var(--ei-primary); border-radius: 6px; padding: 3px 9px; font-size: 12px; text-decoration: none; }
+    .imp-files a:hover { background: #d6e4f8; }
+</style>
+
+<div class="ei-card">
+    <div class="ei-table-wrap">
+        <table class="ei-table" id="imports-table">
+            <thead>
+                <tr>
+                    <th style="width:30px;"></th>
+                    <th>DO</th>
+                    <th>Proveedor</th>
+                    <th>Llegada</th>
+                    <th>Estado</th>
+                    @if($showCredit)<th>Crédito</th>@endif
+                    <th>Contenedores</th>
+                    <th style="text-align:right;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+            @forelse($imports as $import)
+                @php
+                    $departureDate = $import->departure_date ? \Carbon\Carbon::parse($import->departure_date) : null;
+                    $arrivalDate = $import->arrival_date ? \Carbon\Carbon::parse($import->arrival_date) : null;
+                    $progress = 0;
+                    if ($departureDate && $arrivalDate) {
+                        $totalDays = $departureDate->diffInDays($arrivalDate);
+                        if ($totalDays > 0) {
+                            $progress = min(100, max(0, $departureDate->diffInDays(now(), false) / $totalDays * 100));
+                        }
+                    }
+                    $isAdminConfirmed = $import->admin_confirmed_at !== null;
+                    $alert = $import->arrivalAlertLevel();
+                    $hasItems = $import->containers->flatMap->items->isNotEmpty();
+                    // Varias liquidaciones (subpartidas): manda la peor.
+                    $liquidationStatus = $hasItems ? \App\Models\ImportLiquidation::importStatus($import) : null;
+                    $firstPendingLiquidation = collect($hasItems ? $import->liquidationNumbers() : [1])
+                        ->first(fn ($n) => \App\Models\ImportLiquidation::statusFor($import, $n) !== 'liquidada') ?? 1;
+                    $daysLeft = $arrivalDate ? now()->startOfDay()->diffInDays($arrivalDate->copy()->startOfDay(), false) : null;
+                    $canNationalize = $isAdmin && $import->status === 'completed' && $progress >= 100 && !$import->nationalized;
+                    $canEdit = !$isAdminConfirmed && ($isAdmin || $isImporter);
+                    $arrivalPending = !$import->nationalized && $import->status !== 'recibido';
+                    $deliveryPending = !$import->nationalized && $import->status === 'recibido' && !$import->delivered_to_transport_at;
+
+                    // Acción principal: lo siguiente que le toca hacer a este rol.
+                    $primary = null;
+                    if ($isAdmin) {
+                        // La asignación a clientes se hace desde Contenedores (spec 009, US5b).
+                        if ($hasItems && $liquidationStatus !== 'liquidada') {
+                            $primary = 'liquidate';
+                        } elseif (!$isAdminConfirmed) {
+                            $primary = 'confirm';
+                        }
+                    } elseif ($isFuncionario) {
+                        if ($arrivalPending) {
+                            $primary = 'arrival';
+                        } elseif ($deliveryPending) {
+                            $primary = 'deliver';
+                        }
+                    } elseif ($isViewer && $hasItems && $liquidationStatus !== 'pendiente') {
+                        $primary = 'view-liquidation';
+                    } elseif ($canEdit) {
+                        $primary = 'edit';
+                    }
+
+                    $statusLabels = [
+                        'pending' => ['Pendiente', 'warning'],
+                        'completed' => ['Completado', 'success'],
+                        'in_transit' => ['En tránsito', 'info'],
+                        'recibido' => ['Arribo confirmado', 'primary'],
+                        'pendiente_por_confirmar' => ['Pendiente por confirmar', 'warning'],
+                    ];
+                    [$statusText, $statusTone] = $statusLabels[$import->status] ?? [ucfirst($import->status), 'neutral'];
+
+                    // El funcionario no ve los documentos con precios (proforma e invoice completas).
+                    $documentFields = [
+                        'proforma_pdf' => 'Proforma',
+                        'proforma_invoice_low_pdf' => 'Proforma Low',
+                        'invoice_pdf' => 'Invoice',
+                        'commercial_invoice_low_pdf' => 'Invoice Low',
+                        'packing_list_pdf' => 'Packing List',
+                        'bl_pdf' => 'BL',
+                        'apostillamiento_pdf' => 'Apostillamiento',
+                        'other_documents_pdf' => 'Otros',
+                    ];
+                    if ($isFuncionario) {
+                        unset($documentFields['proforma_pdf'], $documentFields['invoice_pdf']);
+                    }
+                    $documents = array_filter($documentFields, fn ($label, $field) => !empty($import->{$field}), ARRAY_FILTER_USE_BOTH);
+
+                    $menu = [];
+                    if ($canEdit && $primary !== 'edit') $menu[] = 'edit';
+                    if ($showLiquidation && $hasItems && !in_array($primary, ['liquidate', 'view-liquidation'])) $menu[] = 'liquidation';
+                    if ($isFuncionario && $import->status === 'pendiente_por_confirmar' && !$import->nationalized) $menu[] = 'estimated';
+                    if ($canReport) $menu[] = 'report';
+                    if ($isAdmin && !$isAdminConfirmed && $primary !== 'confirm') $menu[] = 'confirm';
+                    if ($canNationalize && !$isAdminConfirmed) $menu[] = 'nationalize';
+                    if ($isAdmin && !$isAdminConfirmed) $menu[] = 'delete';
+                @endphp
+                <tr class="imp-row {{ $alert ? 'row-alert-' . $alert : '' }} {{ $isAdminConfirmed ? 'row-admin-confirmed' : '' }}">
+                    <td>
+                        <button type="button" class="imp-toggle" aria-expanded="false" aria-controls="imp-detail-{{ $import->id }}" title="Ver detalle">
+                            <i class="bi bi-chevron-right"></i>
+                        </button>
+                    </td>
+                    <td class="ei-nowrap">
+                        <div class="ei-cell-main">{{ $import->do_code }}</div>
+                        @include('imports.partials.pending-badge')
+                    </td>
+                    <td style="max-width:220px;">
+                        <div>{{ $import->user->nombre_completo ?? $import->user->email ?? '—' }}</div>
+                        <div class="ei-cell-sub">{{ $import->origin ?? '—' }} → {{ $import->destination ?? 'Colombia' }}</div>
+                    </td>
+                    <td class="ei-nowrap">
+                        <div>{{ $arrivalDate ? $arrivalDate->format('d/m/Y') : '—' }}</div>
+                        @if($import->actual_arrival_date)
+                            <div class="ei-cell-sub">Llegó {{ \Carbon\Carbon::parse($import->actual_arrival_date)->format('d/m/Y') }}</div>
+                        @elseif($daysLeft !== null && !$isAdminConfirmed)
+                            <div class="ei-cell-sub">{{ $daysLeft > 0 ? "en {$daysLeft} días" : ($daysLeft === 0 ? 'hoy' : 'hace ' . abs($daysLeft) . ' días') }}</div>
+                        @endif
+                    </td>
+                    <td>
+                        <span class="ei-badge ei-badge-{{ $statusTone }}">{{ $statusText }}</span>
+                        @if($import->nationalized)
+                            <div><span class="ei-badge ei-badge-success" style="margin-top:4px;"><i class="bi bi-flag"></i> Nacionalizada</span></div>
+                        @endif
+                        @if($isAdminConfirmed)
+                            <div class="ei-cell-sub" style="margin-top:4px;"><i class="bi bi-check-circle-fill"></i> Confirmada por admin</div>
+                        @elseif($arrivalDate && !$import->actual_arrival_date)
+                            <div class="imp-progress" title="{{ round($progress) }}% del tránsito"><div style="width: {{ $progress }}%;"></div></div>
+                        @endif
+                        @if($import->delivered_to_transport_at)
+                            <div class="ei-cell-sub" style="margin-top:4px;"><i class="bi bi-truck"></i> Entregada a transporte</div>
+                        @endif
+                        @if($showLiquidation && $liquidationStatus === 'liquidada')
+                            <div class="ei-cell-sub" style="margin-top:4px; color:var(--ei-success);"><i class="bi bi-calculator"></i> Liquidada</div>
+                        @elseif($showLiquidation && $liquidationStatus === 'cambio')
+                            <div class="ei-cell-sub" style="margin-top:4px; color:var(--ei-warning);"><i class="bi bi-exclamation-triangle"></i> Liquidación desactualizada</div>
+                        @endif
+                    </td>
+                    @if($showCredit)
+                        <td class="ei-nowrap">
+                            @if($import->credit_time)
+                                <div class="ei-cell-main">{{ $import->credit_time }} {{ __('common.dias') }}</div>
+                                @if($import->credit_paid)
+                                    <span class="ei-badge ei-badge-success">✓ Pagado</span>
+                                @elseif($import->isCreditExpired())
+                                    <span class="ei-badge ei-badge-danger">{{ __('common.credito_vencido') }} ({{ abs($import->getDaysUntilCreditExpiration()) }} {{ __('common.dias') }})</span>
+                                @elseif($import->isCreditExpiringSoon())
+                                    <span class="ei-badge ei-badge-warning">{{ __('common.credito_por_vencer') }} ({{ $import->getDaysUntilCreditExpiration() }} {{ __('common.dias') }})</span>
+                                @elseif($import->getCreditExpirationDate())
+                                    <div class="ei-cell-sub">{{ __('common.vencimiento') }}: {{ $import->getCreditExpirationDate()->format('d/m/Y') }}</div>
+                                @endif
+                            @else
+                                <span class="ei-cell-sub">{{ __('common.sin_credito') }}</span>
+                            @endif
+                        </td>
+                    @endif
+                    <td style="min-width:200px; max-width:300px;">
+                        @forelse($import->containers as $container)
+                            <div style="margin-bottom:4px;">@include('imports.partials.container-summary')</div>
+                        @empty
+                            <span class="ei-cell-sub">Sin contenedores</span>
+                        @endforelse
+                    </td>
+                    <td>
+                        <div class="ei-actions">
+                            @switch($primary)
+                                @case('liquidate')
+                                    <a href="{{ route('import-liquidations.edit', [$import->id, $firstPendingLiquidation]) }}" class="ei-btn ei-btn-primary ei-btn-sm"><i class="bi bi-calculator"></i> {{ $liquidationStatus === 'cambio' ? 'Revisar liquidación' : 'Liquidar' }}</a>
+                                    @break
+                                @case('view-liquidation')
+                                    <a href="{{ route('import-liquidations.edit', $import->id) }}" class="ei-btn ei-btn-secondary ei-btn-sm"><i class="bi bi-calculator"></i> Liquidación</a>
+                                    @break
+                                @case('confirm')
+                                    <form action="{{ route('imports.admin-confirm', $import->id) }}" method="POST" class="admin-confirm-form" data-do-code="{{ $import->do_code }}">
+                                        @csrf
+                                        <button type="submit" class="ei-btn ei-btn-primary ei-btn-sm" title="Confirmar importación (irá al final del listado)"><i class="bi bi-check-circle"></i> Confirmar</button>
+                                    </form>
+                                    @break
+                                @case('arrival')
+                                    <button type="button" class="ei-btn ei-btn-primary ei-btn-sm" onclick="openUpdateModal({{ $import->id }}, '{{ $import->do_code }}')"><i class="bi bi-box-arrow-in-down"></i> Confirmar arribo</button>
+                                    @break
+                                @case('deliver')
+                                    <button type="button" class="ei-btn ei-btn-primary ei-btn-sm" onclick="openDeliverTransportModal({{ $import->id }}, '{{ $import->do_code }}')"><i class="bi bi-truck"></i> Entregado a transporte</button>
+                                    @break
+                                @case('edit')
+                                    <a href="{{ route('imports.edit', $import->id) }}" class="ei-btn ei-btn-secondary ei-btn-sm"><i class="bi bi-pencil"></i> {{ __('common.editar') }}</a>
+                                    @break
+                            @endswitch
+
+                            @include('imports.partials.pay-button')
+
+                            @if($menu)
+                                <div class="dropdown">
+                                    <button class="ei-btn ei-btn-secondary ei-btn-sm ei-btn-icon" type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                                        data-bs-popper-config='{"strategy":"fixed"}' title="Más acciones">
+                                        <i class="bi bi-three-dots"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end ei-menu">
+                                        @foreach($menu as $item)
+                                            @switch($item)
+                                                @case('edit')
+                                                    <li><a class="dropdown-item" href="{{ route('imports.edit', $import->id) }}"><i class="bi bi-pencil"></i> Editar</a></li>
+                                                    @break
+                                                @case('liquidation')
+                                                    <li><a class="dropdown-item" href="{{ route('import-liquidations.edit', $import->id) }}"><i class="bi bi-calculator"></i> Liquidación</a></li>
+                                                    @break
+                                                @case('estimated')
+                                                    <li><button type="button" class="dropdown-item" onclick="openUpdateEstimatedModal({{ $import->id }}, '{{ $import->do_code }}', '{{ $arrivalDate ? $arrivalDate->format('Y-m-d') : '' }}')"><i class="bi bi-calendar-event"></i> Actualizar fecha estimada</button></li>
+                                                    @break
+                                                @case('report')
+                                                    <li><a class="dropdown-item" href="{{ route('imports.report', $import->id) }}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> Reporte PDF</a></li>
+                                                    @break
+                                                @case('confirm')
+                                                    <li>
+                                                        <form action="{{ route('imports.admin-confirm', $import->id) }}" method="POST" class="admin-confirm-form" data-do-code="{{ $import->do_code }}">
+                                                            @csrf
+                                                            <button type="submit" class="dropdown-item"><i class="bi bi-check-circle"></i> Confirmar</button>
+                                                        </form>
+                                                    </li>
+                                                    @break
+                                                @case('nationalize')
+                                                    <li>
+                                                        <form action="{{ route('imports.nationalize', $import->id) }}" method="POST">
+                                                            @csrf
+                                                            <button type="submit" class="dropdown-item" onclick="return confirm('¿Deseas marcar esta importación como nacionalizada?');"><i class="bi bi-flag"></i> Nacionalizar</button>
+                                                        </form>
+                                                    </li>
+                                                    @break
+                                                @case('delete')
+                                                    <li><hr class="dropdown-divider"></li>
+                                                    <li>
+                                                        <form action="{{ route('imports.destroy', $import->id) }}" method="POST" class="ei-confirm-delete" data-name="importación {{ $import->do_code }}">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash"></i> Eliminar</button>
+                                                        </form>
+                                                    </li>
+                                                    @break
+                                            @endswitch
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+                        </div>
+                    </td>
+                </tr>
+                <tr class="imp-detail" id="imp-detail-{{ $import->id }}" hidden>
+                    <td colspan="{{ $columns }}">
+                        <dl class="imp-detail-grid">
+                            <div><dt>Comercial invoice</dt><dd>{{ $import->commercial_invoice_number ?? '—' }}</dd></div>
+                            <div><dt>Proforma invoice</dt><dd>{{ $import->proforma_invoice_number ?? '—' }}</dd></div>
+                            <div><dt>Bill of lading</dt><dd>{{ $import->bl_number ?? '—' }}</dd></div>
+                            <div><dt>Bodega de recepción</dt><dd>{{ $import->reception_yard ?? '—' }}</dd></div>
+                            <div><dt>Naviera / agencia</dt><dd>{{ $import->shipping_company ?? '—' }}</dd></div>
+                            <div><dt>Fecha salida</dt><dd>{{ $departureDate ? $departureDate->format('d/m/Y') : '—' }}</dd></div>
+                            <div><dt>Días libres destino</dt><dd>{{ $import->free_days_at_dest ?? '—' }}</dd></div>
+                            <div><dt>Creada</dt><dd>{{ $import->created_at ? $import->created_at->format('d/m/Y H:i') : '—' }}</dd></div>
+                            <div><dt>Avance del tránsito</dt><dd>{{ round($progress) }}%</dd></div>
+                        </dl>
+
+                        @if($documents)
+                            <h6>Documentos</h6>
+                            <div class="imp-files">
+                                @foreach($documents as $field => $label)
+                                    <a href="{{ route('imports.view', [$import->id, $field]) }}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> {{ $label }}</a>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        @if($import->containers->contains(fn ($c) => $c->pdf_path || $c->image_pdf_path))
+                            <h6>PDF de contenedores</h6>
+                            <div class="imp-files">
+                                @foreach($import->containers as $container)
+                                    @if($container->pdf_path)
+                                        <a href="{{ route('imports.view', [$import->id, 'container_'.$container->id.'_pdf']) }}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> {{ $container->label }} · Info</a>
+                                    @endif
+                                    @if($container->image_pdf_path)
+                                        <a href="{{ route('imports.view', [$import->id, 'container_'.$container->id.'_image_pdf']) }}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> {{ $container->label }} · Imágenes</a>
+                                    @endif
+                                @endforeach
+                            </div>
+                        @endif
+
+                        @unless($isImporter)
+                            @include('imports.partials.itr-info')
+                        @endunless
+                    </td>
+                </tr>
+            @empty
+                <tr><td colspan="{{ $columns }}" class="ei-empty"><i class="bi bi-upload"></i>No hay importaciones registradas.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+
+    @if(method_exists($imports, 'links'))
+        <div class="ei-table-footer">
+            <span>{{ $imports->total() }} importación(es)</span>
+            {{ $imports->appends(request()->query())->links() }}
+        </div>
+    @endif
+</div>
+
+<script>
+document.addEventListener('click', function (e) {
+    const toggle = e.target.closest('.imp-toggle');
+    if (!toggle) return;
+    const detail = document.getElementById(toggle.getAttribute('aria-controls'));
+    const open = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded', open);
+    detail.hidden = !open;
+});
+</script>

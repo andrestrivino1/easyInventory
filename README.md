@@ -75,7 +75,15 @@ Consecuencia práctica: en plantillas Blade, los assets dentro de `public/` se r
 - Trazabilidad
 - Importaciones
 - ITR (desembalaje)
+- Liquidación de importación (costo final por lámina)
 - Usuarios (sólo admin)
+
+### Importaciones y liquidación de importación
+
+- Cada contenedor lleva número y referencias de producto (cajas y láminas por caja).
+- **Asignar bodega** (admin, funcionario): reparte las cajas entre bodegas de Buenaventura y crea el stock. Editar la asignación solo mueve la diferencia; no se puede retirar lo ya despachado.
+- **Liquidación importación** (admin edita; `import_viewer` ve e imprime): TRM, FOB, flete, seguro y gastos de nacionalización; calcula el valor final por lámina y genera el PDF. Las fórmulas están en `app/Services/ImportLiquidationCalculator.php`.
+- Al desplegar: `php artisan migrate` y, una vez, `php artisan itr:sync-from-imports`.
 
 ## Comandos artisan personalizados
 
@@ -83,7 +91,7 @@ Los siguientes comandos viven en `app/Console/Commands/`:
 
 - `php artisan app:clean-database` — limpieza/mantenimiento de datos.
 - `php artisan app:debug-transfer-products` — diagnóstico de productos en órdenes de transferencia.
-- `php artisan app:sync-itrs-from-imports` — sincroniza registros ITR a partir de importaciones.
+- `php artisan itr:sync-from-imports` — crea los ITR que falten en importaciones con arribo o confirmación de admin.
 - `php artisan app:update-products-calibre-from-name` — recalcula el calibre de productos a partir de su nombre.
 
 Ejecutar `php artisan list app` para ver descripciones y firmas detalladas.
