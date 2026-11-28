@@ -83,7 +83,7 @@
                         <tr class="liq-item" data-id="{{ $item->id }}" data-container="{{ $container->id }}" data-boxes="{{ $item->boxes }}" data-sheets="{{ $item->total_sheets }}" data-area="{{ $sheetArea }}" data-manual-meters="{{ $item->square_meters_manual ? $item->square_meters : '' }}">
                             <td>{{ $item->product->nombre ?? '-' }} <small class="text-muted">{{ $item->product->medidas ?? '' }}</small></td>
                             <td style="width:82px;"><input type="number" min="0" step="1" class="liq-boxes" name="items[{{ $item->id }}][boxes]" value="{{ old('items.'.$item->id.'.boxes', $item->boxes) }}" {{ $disabled }}></td>
-                            <td style="width:82px;"><input type="number" min="0" step="1" class="liq-spb" name="items[{{ $item->id }}][sheets_per_box]" value="{{ old('items.'.$item->id.'.sheets_per_box', $item->sheets_per_box) }}" {{ $disabled }}></td>
+                            <td style="width:82px;"><input type="number" min="0" step="0.01" class="liq-spb" name="items[{{ $item->id }}][sheets_per_box]" value="{{ old('items.'.$item->id.'.sheets_per_box', $item->sheets_per_box) }}" {{ $disabled }}></td>
                             <td class="num" data-out="sheets">{{ $item->total_sheets }}</td>
                             <td style="width:110px;"><input type="number" min="0" step="0.01" class="liq-m2" name="items[{{ $item->id }}][square_meters]"
                                 value="{{ old('items.'.$item->id.'.square_meters', $item->square_meters_manual ? $item->square_meters : '') }}"
@@ -250,7 +250,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const perBoxInput = row.querySelector('.liq-spb');
             if (boxesInput && perBoxInput) {
                 const b = parseInt(boxesInput.value, 10) || 0;
-                const s = b * (parseInt(perBoxInput.value, 10) || 0);
+                const s = Math.round(b * (parseFloat(perBoxInput.value) || 0) * 100) / 100;
                 row.dataset.boxes = b;
                 row.dataset.sheets = s;
                 row.querySelector('[data-out=sheets]').textContent = s;
@@ -263,7 +263,7 @@ document.addEventListener('DOMContentLoaded', function () {
             totalSheets += sheets;
             totalMeters += typed !== null ? typed : (auto || 0);
         });
-        set('liq-total-sheets', totalSheets);
+        set('liq-total-sheets', Math.round(totalSheets * 100) / 100);
         set('liq-total-m2', money(totalMeters, 2));
         const ownOf = c => items.filter(i => i.dataset.container === c.dataset.id);
         const boxesOf = rows => rows.reduce((sum, i) => sum + Number(i.dataset.boxes), 0);

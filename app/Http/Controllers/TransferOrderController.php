@@ -154,7 +154,7 @@ class TransferOrderController extends Controller
             'products.*.product_id' => 'required|exists:products,id',
             'products.*.container_id' => 'nullable|exists:containers,id',
             'products.*.quantity' => 'required|integer|min:1',
-            'products.*.sheets_per_box' => 'nullable|integer|min:0',
+            'products.*.sheets_per_box' => 'nullable|numeric|min:0',
             'note' => 'nullable|string|max:255',
             'use_external_driver' => 'nullable|boolean',
             'driver_id' => 'nullable|required_without:use_external_driver|exists:drivers,id',
@@ -251,7 +251,7 @@ class TransferOrderController extends Controller
                         $available = $allocator->availableBoxes(
                             (int) $data['warehouse_from_id'],
                             (int) $productData['product_id'],
-                            $sheetsPerBox > 0 ? (int) $sheetsPerBox : null
+                            $sheetsPerBox > 0 ? (float) $sheetsPerBox : null
                         );
 
                         if ($available < $productData['quantity']) {
@@ -263,7 +263,7 @@ class TransferOrderController extends Controller
                         $rows = $allocator->rows(
                             (int) $data['warehouse_from_id'],
                             (int) $productData['product_id'],
-                            $sheetsPerBox > 0 ? (int) $sheetsPerBox : null
+                            $sheetsPerBox > 0 ? (float) $sheetsPerBox : null
                         );
                         $pivot = (object) [
                             'boxes' => $available,
@@ -393,7 +393,7 @@ class TransferOrderController extends Controller
                     }
 
                     // Validar stock disponible
-                    if ($stock < $unidadesADescontar) {
+                    if (round($stock, 2) < round($unidadesADescontar, 2)) {
                         DB::rollBack();
                         $cajasDisponibles = $product->tipo_medida === 'caja' && $product->unidades_por_caja > 0
                             ? floor($stock / $product->unidades_por_caja)
@@ -463,7 +463,7 @@ class TransferOrderController extends Controller
                                 (int) $data['warehouse_from_id'],
                                 (int) $item['product_id'],
                                 (int) $item['quantity'],
-                                !empty($item['sheets_per_box']) ? (int) $item['sheets_per_box'] : null
+                                !empty($item['sheets_per_box']) ? (float) $item['sheets_per_box'] : null
                             );
                         } catch (\RuntimeException $e) {
                             DB::rollBack();
@@ -645,7 +645,7 @@ class TransferOrderController extends Controller
                 // Si es desde bodegas que reciben contenedores, restaurar las cajas del contenedor
                 if ($prodAnterior && Warehouse::bodegaRecibeContenedores($almacenOrigenAnterior)) {
                     $sheets = (isset($oldProduct->pivot->sheets_per_box) && $oldProduct->pivot->sheets_per_box > 0)
-                        ? (int) $oldProduct->pivot->sheets_per_box
+                        ? (float) $oldProduct->pivot->sheets_per_box
                         : null;
 
                     if ($oldProduct->pivot->container_id) {
@@ -739,7 +739,7 @@ class TransferOrderController extends Controller
                         $available = $allocator->availableBoxes(
                             (int) $data['warehouse_from_id'],
                             (int) $productData['product_id'],
-                            $sheetsPerBox > 0 ? (int) $sheetsPerBox : null
+                            $sheetsPerBox > 0 ? (float) $sheetsPerBox : null
                         );
 
                         if ($available < $productData['quantity']) {
@@ -751,7 +751,7 @@ class TransferOrderController extends Controller
                         $rows = $allocator->rows(
                             (int) $data['warehouse_from_id'],
                             (int) $productData['product_id'],
-                            $sheetsPerBox > 0 ? (int) $sheetsPerBox : null
+                            $sheetsPerBox > 0 ? (float) $sheetsPerBox : null
                         );
                         $pivot = (object) [
                             'boxes' => $available,
@@ -881,7 +881,7 @@ class TransferOrderController extends Controller
                     }
 
                     // Validar stock disponible
-                    if ($stock < $unidadesADescontar) {
+                    if (round($stock, 2) < round($unidadesADescontar, 2)) {
                         DB::rollBack();
                         $cajasDisponibles = $product->tipo_medida === 'caja' && $product->unidades_por_caja > 0
                             ? floor($stock / $product->unidades_por_caja)
@@ -933,7 +933,7 @@ class TransferOrderController extends Controller
                                 (int) $data['warehouse_from_id'],
                                 (int) $item['product_id'],
                                 (int) $item['quantity'],
-                                !empty($item['sheets_per_box']) ? (int) $item['sheets_per_box'] : null
+                                !empty($item['sheets_per_box']) ? (float) $item['sheets_per_box'] : null
                             );
                         } catch (\RuntimeException $e) {
                             DB::rollBack();
@@ -1022,7 +1022,7 @@ class TransferOrderController extends Controller
                 // Si es desde bodegas que reciben contenedores, restaurar las cajas del contenedor
                 if ($prod && Warehouse::bodegaRecibeContenedores($transferOrder->warehouse_from_id)) {
                     $sheets = (isset($product->pivot->sheets_per_box) && $product->pivot->sheets_per_box > 0)
-                        ? (int) $product->pivot->sheets_per_box
+                        ? (float) $product->pivot->sheets_per_box
                         : null;
 
                     if ($product->pivot->container_id) {
@@ -1154,8 +1154,8 @@ class TransferOrderController extends Controller
         $validated = $request->validate([
             'products' => 'required|array',
             'products.*.product_id' => 'required|exists:products,id',
-            'products.*.good_sheets' => 'required|integer|min:0',
-            'products.*.bad_sheets' => 'required|integer|min:0',
+            'products.*.good_sheets' => 'required|numeric|min:0',
+            'products.*.bad_sheets' => 'required|numeric|min:0',
             'products.*.receive_by' => 'required|in:cajas,laminas',
         ]);
 
@@ -1210,7 +1210,7 @@ class TransferOrderController extends Controller
                     $unitName = 'láminas';
                 }
 
-                if ($totalReceived > $maxValue) {
+                if (round($totalReceived, 2) > round($maxValue, 2)) {
                     throw new \Exception("La suma de {$unitName} buenas y malas ({$totalReceived}) no puede exceder la cantidad enviada ({$maxValue} {$unitName}) para el producto {$product->nombre}.");
                 }
 

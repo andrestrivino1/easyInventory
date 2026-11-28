@@ -32,7 +32,7 @@ class ImportContainerSync
             'containers.*.items.*.id' => 'nullable|integer',
             'containers.*.items.*.product_id' => 'required|exists:products,id',
             'containers.*.items.*.boxes' => 'required|integer|min:0|max:100000',
-            'containers.*.items.*.sheets_per_box' => 'required|integer|min:0|max:100000',
+            'containers.*.items.*.sheets_per_box' => 'required|numeric|min:0|max:100000',
             'containers.*.items.*.liquidation_number' => 'nullable|integer|min:1|max:' . ImportContainerItem::MAX_LIQUIDATIONS,
         ];
     }
@@ -94,7 +94,7 @@ class ImportContainerSync
 
                 if (! $new
                     || (int) $new['product_id'] !== (int) $item->product_id
-                    || (int) $new['sheets_per_box'] !== $item->sheets_per_box
+                    || abs((float) $new['sheets_per_box'] - (float) $item->sheets_per_box) > 0.0001
                     || (int) $new['boxes'] < $allocated) {
                     $name = $item->product->nombre ?? 'referencia';
 
@@ -165,13 +165,13 @@ class ImportContainerSync
             $item = $item ?: new ImportContainerItem(['import_container_id' => $container->id]);
 
             $boxes = (int) $row['boxes'];
-            $sheetsPerBox = (int) $row['sheets_per_box'];
+            $sheetsPerBox = round((float) $row['sheets_per_box'], 2);
 
             // Metros escritos a mano en la liquidación: se respetan mientras no cambien
             // producto ni cantidades; si cambian, vuelven al cálculo automático.
             $keepManual = $item->exists && $item->square_meters_manual
                 && (int) $item->product_id === (int) $row['product_id']
-                && (int) $item->boxes === $boxes && (int) $item->sheets_per_box === $sheetsPerBox;
+                && (int) $item->boxes === $boxes && abs((float) $item->sheets_per_box - $sheetsPerBox) < 0.0001;
 
             // fill() no toca fob_usd: lo administra la liquidación.
             $item->fill([

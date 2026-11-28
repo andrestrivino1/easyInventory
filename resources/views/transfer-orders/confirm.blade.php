@@ -176,7 +176,7 @@
                     $quantity = $product->pivot->quantity;
                     // Si el producto es por caja, convertir a láminas
                     if ($product->tipo_medida === 'caja' && $product->unidades_por_caja > 0) {
-                        $totalSheets = $quantity * $product->unidades_por_caja;
+                        $totalSheets = round($quantity * $product->unidades_por_caja, 2);
                     } else {
                         $totalSheets = $quantity;
                     }
@@ -225,7 +225,7 @@
                                 min="0" 
                                 max="{{ $totalSheets }}"
                                 required
-                                step="1"
+                                step="any"
                                 onchange="updateBadSheets({{ $product->id }}, {{ $totalSheets }}, '{{ $product->tipo_medida }}', {{ $product->unidades_por_caja ?? 0 }})"
                             />
                             <span class="help-text" id="help_good_{{ $product->id }}">Máximo: {{ $totalSheets }} láminas</span>
@@ -244,7 +244,7 @@
                                 min="0" 
                                 max="{{ $totalSheets }}"
                                 required
-                                step="1"
+                                step="any"
                                 onchange="updateGoodSheets({{ $product->id }}, {{ $totalSheets }}, '{{ $product->tipo_medida }}', {{ $product->unidades_por_caja ?? 0 }})"
                             />
                             <span class="help-text" id="help_bad_{{ $product->id }}">Máximo: {{ $totalSheets }} láminas</span>
@@ -298,8 +298,8 @@ function toggleReceiveMode(productId, quantity, unidadesPorCaja, tipoMedida) {
         
         goodSheetsInput.max = maxBoxes;
         badSheetsInput.max = maxBoxes;
-        goodSheetsInput.value = Math.min(parseInt(goodSheetsInput.value) || maxBoxes, maxBoxes);
-        badSheetsInput.value = Math.min(parseInt(badSheetsInput.value) || 0, maxBoxes);
+        goodSheetsInput.value = Math.min(parseFloat(goodSheetsInput.value) || maxBoxes, maxBoxes);
+        badSheetsInput.value = Math.min(parseFloat(badSheetsInput.value) || 0, maxBoxes);
         
         labelGood.textContent = 'Cajas en buen estado *';
         labelBad.textContent = 'Cajas en mal estado *';
@@ -317,8 +317,8 @@ function toggleReceiveMode(productId, quantity, unidadesPorCaja, tipoMedida) {
         
         goodSheetsInput.max = maxSheets;
         badSheetsInput.max = maxSheets;
-        goodSheetsInput.value = Math.min(parseInt(goodSheetsInput.value) || maxSheets, maxSheets);
-        badSheetsInput.value = Math.min(parseInt(badSheetsInput.value) || 0, maxSheets);
+        goodSheetsInput.value = Math.min(parseFloat(goodSheetsInput.value) || maxSheets, maxSheets);
+        badSheetsInput.value = Math.min(parseFloat(badSheetsInput.value) || 0, maxSheets);
         
         labelGood.textContent = 'Láminas en buen estado *';
         labelBad.textContent = 'Láminas en mal estado *';
@@ -339,8 +339,8 @@ function updateBadSheets(productId, maxValue, tipoMedida, unidadesPorCaja) {
     const receiveBy = receiveBySelect.value;
     if (!receiveBy) return;
     
-    const goodValue = parseInt(goodSheetsInput.value) || 0;
-    const badValue = maxValue - goodValue;
+    const goodValue = parseFloat(goodSheetsInput.value) || 0;
+    const badValue = Math.round((maxValue - goodValue) * 100) / 100;
     
     if (badValue >= 0) {
         badSheetsInput.value = badValue;
@@ -360,8 +360,8 @@ function updateGoodSheets(productId, maxValue, tipoMedida, unidadesPorCaja) {
     const receiveBy = receiveBySelect.value;
     if (!receiveBy) return;
     
-    const badValue = parseInt(badSheetsInput.value) || 0;
-    const goodValue = maxValue - badValue;
+    const badValue = parseFloat(badSheetsInput.value) || 0;
+    const goodValue = Math.round((maxValue - badValue) * 100) / 100;
     
     if (goodValue >= 0) {
         goodSheetsInput.value = goodValue;
@@ -378,8 +378,8 @@ function updateTotal(productId, maxValue, receiveBy) {
     const badSheetsInput = document.getElementById('bad_sheets_' + productId);
     const totalSpan = document.getElementById('total_' + productId);
     
-    const goodValue = parseInt(goodSheetsInput.value) || 0;
-    const badValue = parseInt(badSheetsInput.value) || 0;
+    const goodValue = parseFloat(goodSheetsInput.value) || 0;
+    const badValue = parseFloat(badSheetsInput.value) || 0;
     const total = goodValue + badValue;
     
     totalSpan.textContent = total;
@@ -445,8 +445,8 @@ document.getElementById('confirmForm').addEventListener('submit', function(e) {
             unitName = 'láminas';
         }
         
-        const goodValue = parseInt(document.getElementById('good_sheets_' + product.id).value) || 0;
-        const badValue = parseInt(document.getElementById('bad_sheets_' + product.id).value) || 0;
+        const goodValue = parseFloat(document.getElementById('good_sheets_' + product.id).value) || 0;
+        const badValue = parseFloat(document.getElementById('bad_sheets_' + product.id).value) || 0;
         const total = goodValue + badValue;
         
         if (total > maxValue) {

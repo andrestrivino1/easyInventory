@@ -229,4 +229,16 @@ class ImportAllocationTest extends TestCase
         $this->assertSame([$this->a->id], $response->viewData('containers')->pluck('warehouse_id')->all());
         $this->assertTrue($response->viewData('pendingImports')->isEmpty(), 'El cliente no ve los pendientes');
     }
+
+    /** @test Las láminas por caja con decimales llegan iguales al contenedor de stock. */
+    public function decimal_sheets_per_box_reach_the_stock_container(): void
+    {
+        $this->item->update(['sheets_per_box' => 60.12]);
+
+        $this->assign([['warehouse_id' => $this->a->id, 'boxes' => 6]])->assertSessionHasNoErrors();
+
+        $row = DB::table('container_product')->first();
+        $this->assertEquals(60.12, $row->sheets_per_box);
+        $this->assertSame(6, $this->boxesIn($this->a->id));
+    }
 }

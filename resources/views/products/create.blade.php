@@ -182,7 +182,7 @@
                 </select>
 
                 <label for="unidades_por_caja">Unidades por caja (láminas)</label>
-                <input type="number" name="unidades_por_caja" id="unidades_por_caja" min="0" step="1"
+                <input type="number" name="unidades_por_caja" id="unidades_por_caja" min="0" step="0.01"
                     class="@error('unidades_por_caja') is-invalid @enderror" placeholder="Ej: 38"
                     value="{{ old('unidades_por_caja') }}">
                 @error('unidades_por_caja') <div class="invalid-feedback">{{ $message }}</div> @enderror

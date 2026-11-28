@@ -706,7 +706,7 @@
 
             if (selectedOption && selectedOption.value) {
                 // Stock base total del producto
-                let stock = parseInt(selectedOption.getAttribute('data-stock')) || 0;
+                let stock = parseFloat(selectedOption.getAttribute('data-stock')) || 0;
 
                 // Si hay contenedor seleccionado y el producto tiene stock por contenedor, filtrar
                 const selectedContainerId = containerSelect ? parseInt(containerSelect.value) : null;
@@ -722,7 +722,7 @@
                 }
 
                 const tipo = selectedOption.getAttribute('data-tipo');
-                const unidades = parseInt(selectedOption.getAttribute('data-unidades')) || 1;
+                const unidades = parseFloat(selectedOption.getAttribute('data-unidades')) || 1;
                 const quantity = parseInt(quantityInput.value) || 0;
 
                 if (isBuenaventura) {

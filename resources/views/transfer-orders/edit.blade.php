@@ -803,7 +803,7 @@
             const tipo = product.tipo_medida || '';
             const unidadesPorCaja = product.unidades_por_caja || 1;
 
-            const stockContenedor = parseInt(selectedContainerOption.getAttribute('data-stock')) || 0;
+            const stockContenedor = parseFloat(selectedContainerOption.getAttribute('data-stock')) || 0;
             const boxesContenedor = parseInt(selectedContainerOption.getAttribute('data-boxes')) || 0;
 
             if (boxesContenedor > 0 && unidadesPorCaja > 0) {
@@ -842,7 +842,7 @@
             if (containerSelect && containerSelect.value) {
                 const containerOption = containerSelect.selectedOptions[0];
                 if (containerOption) {
-                    stock = parseInt(containerOption.getAttribute('data-stock')) || 0;
+                    stock = parseFloat(containerOption.getAttribute('data-stock')) || 0;
                     boxes = parseInt(containerOption.getAttribute('data-boxes')) || 0;
                 }
             } else {

@@ -225,13 +225,13 @@ document.addEventListener('DOMContentLoaded', function () {
             let boxes = 0, sheets = 0;
             box.querySelectorAll('.ci-item').forEach(function (row) {
                 const b = parseInt(row.querySelector('.ci-boxes').value, 10) || 0;
-                const s = parseInt(row.querySelector('.ci-sheets').value, 10) || 0;
-                row.querySelector('.ci-item-sheets').textContent = b * s;
+                const s = parseFloat(row.querySelector('.ci-sheets').value) || 0;
+                row.querySelector('.ci-item-sheets').textContent = Math.round(b * s * 100) / 100;
                 boxes += b;
                 sheets += b * s;
             });
             box.querySelector('.ci-total-boxes').textContent = boxes;
-            box.querySelector('.ci-total-sheets').textContent = sheets;
+            box.querySelector('.ci-total-sheets').textContent = Math.round(sheets * 100) / 100;
         });
     }
 

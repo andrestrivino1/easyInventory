@@ -173,7 +173,7 @@ class ContainerController extends Controller
             'products' => 'required|array|min:1',
             'products.*.product_id' => 'required|exists:products,id',
             'products.*.boxes' => 'required|integer|min:0',
-            'products.*.sheets_per_box' => 'required|integer|min:1',
+            'products.*.sheets_per_box' => 'required|numeric|min:0.01',
             'products.*.weight_per_box' => 'required|numeric|min:0',
         ]);
 
@@ -294,7 +294,7 @@ class ContainerController extends Controller
             'products' => 'required|array|min:1',
             'products.*.product_id' => 'required|exists:products,id',
             'products.*.boxes' => 'required|integer|min:0',
-            'products.*.sheets_per_box' => 'required|integer|min:1',
+            'products.*.sheets_per_box' => 'required|numeric|min:0.01',
             'products.*.weight_per_box' => 'required|numeric|min:0',
         ]);
 

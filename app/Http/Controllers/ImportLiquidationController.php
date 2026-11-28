@@ -90,7 +90,7 @@ class ImportLiquidationController extends Controller
             'items.*.fob_usd' => $money,
             // Cantidades corregidas desde la liquidación: se guardan en la importación.
             'items.*.boxes' => 'nullable|integer|min:0|max:100000',
-            'items.*.sheets_per_box' => 'nullable|integer|min:0|max:100000',
+            'items.*.sheets_per_box' => 'nullable|numeric|min:0|max:100000',
             'items.*.square_meters' => 'nullable|numeric|min:0|max:9999999',
         ];
         foreach (array_keys(ImportLiquidation::COST_FIELDS) as $field) {
@@ -156,7 +156,7 @@ class ImportLiquidationController extends Controller
 
         foreach (['boxes', 'sheets_per_box'] as $field) {
             if (array_key_exists($field, $values) && $values[$field] !== null && $values[$field] !== '') {
-                $item->{$field} = (int) $values[$field];
+                $item->{$field} = $field === 'boxes' ? (int) $values[$field] : round((float) $values[$field], 2);
             }
         }
 
@@ -185,8 +185,8 @@ class ImportLiquidationController extends Controller
                     continue;
                 }
                 $boxes = isset($values['boxes']) && $values['boxes'] !== '' ? (int) $values['boxes'] : $item->boxes;
-                $perBox = isset($values['sheets_per_box']) && $values['sheets_per_box'] !== '' ? (int) $values['sheets_per_box'] : $item->sheets_per_box;
-                if ($boxes < $allocated || $perBox !== $item->sheets_per_box) {
+                $perBox = isset($values['sheets_per_box']) && $values['sheets_per_box'] !== '' ? round((float) $values['sheets_per_box'], 2) : (float) $item->sheets_per_box;
+                if ($boxes < $allocated || abs($perBox - (float) $item->sheets_per_box) > 0.0001) {
                     $name = $item->product->nombre ?? 'la referencia';
                     throw \Illuminate\Validation\ValidationException::withMessages([
                         'items' => "{$name}: ya tiene {$allocated} cajas asignadas a clientes; no puede bajar de esa cantidad ni cambiar las láminas por caja.",

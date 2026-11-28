@@ -30,7 +30,7 @@ class ContainerAllocator
      *
      * FIFO = orden de creación del contenedor (`containers.id` ascendente).
      */
-    public function rows(int $warehouseId, int $productId, ?int $sheetsPerBox = null): array
+    public function rows(int $warehouseId, int $productId, ?float $sheetsPerBox = null): array
     {
         $query = DB::table('container_product')
             ->join('containers', 'container_product.container_id', '=', 'containers.id')
@@ -56,7 +56,7 @@ class ContainerAllocator
     }
 
     /** Total de cajas disponibles del producto en la bodega, sumando contenedores. */
-    public function availableBoxes(int $warehouseId, int $productId, ?int $sheetsPerBox = null): int
+    public function availableBoxes(int $warehouseId, int $productId, ?float $sheetsPerBox = null): int
     {
         $total = 0;
 
@@ -74,7 +74,7 @@ class ContainerAllocator
      *
      * @throws RuntimeException si el total disponible no alcanza
      */
-    public function plan(int $warehouseId, int $productId, int $boxes, ?int $sheetsPerBox = null): array
+    public function plan(int $warehouseId, int $productId, int $boxes, ?float $sheetsPerBox = null): array
     {
         if ($boxes < 1) {
             throw new RuntimeException('La cantidad debe ser mayor que cero.');
@@ -136,7 +136,7 @@ class ContainerAllocator
      *
      * @throws RuntimeException si el total disponible no alcanza
      */
-    public function deduct(int $warehouseId, int $productId, int $boxes, ?int $sheetsPerBox = null): array
+    public function deduct(int $warehouseId, int $productId, int $boxes, ?float $sheetsPerBox = null): array
     {
         $plan = $this->plan($warehouseId, $productId, $boxes, $sheetsPerBox);
 
@@ -168,7 +168,7 @@ class ContainerAllocator
      * Ojo: aquí NO se filtra por `boxes > 0`, porque la fila de la que se
      * descontó puede haber quedado justamente en cero y hay que encontrarla.
      */
-    public function restoreToWarehouse(int $warehouseId, int $productId, int $boxes, ?int $sheetsPerBox = null): bool
+    public function restoreToWarehouse(int $warehouseId, int $productId, int $boxes, ?float $sheetsPerBox = null): bool
     {
         if ($boxes < 1) {
             return true;

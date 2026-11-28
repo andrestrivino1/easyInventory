@@ -232,7 +232,7 @@ class ImportAllocationService
         }
     }
 
-    private function weightPerBox(?Product $product, int $sheetsPerBox): float
+    private function weightPerBox(?Product $product, float $sheetsPerBox): float
     {
         if (! $product) {
             return 0;

@@ -16,7 +16,7 @@
         </div>
         <div>
             <label>{{ __('common.laminas_por_caja') }}</label>
-            <input type="number" class="ci-sheets" name="{{ $prefix }}[sheets_per_box]" min="0" step="1" value="{{ $item['sheets_per_box'] ?? '' }}">
+            <input type="number" class="ci-sheets" name="{{ $prefix }}[sheets_per_box]" min="0" step="0.01" value="{{ $item['sheets_per_box'] ?? '' }}">
         </div>
         <div>
             <label>{{ __('common.total_laminas') }}</label>

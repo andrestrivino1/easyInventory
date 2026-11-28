@@ -24,7 +24,7 @@ class ImportContainerItem extends Model
     protected $casts = [
         'liquidation_number' => 'integer',
         'boxes' => 'integer',
-        'sheets_per_box' => 'integer',
+        'sheets_per_box' => 'float',
         'square_meters' => 'float',
         'square_meters_manual' => 'boolean',
         'fob_usd' => 'float',
@@ -45,9 +45,9 @@ class ImportContainerItem extends Model
         return $this->hasMany(ImportContainerAllocation::class);
     }
 
-    public function getTotalSheetsAttribute(): int
+    public function getTotalSheetsAttribute(): float
     {
-        return $this->boxes * $this->sheets_per_box;
+        return round($this->boxes * $this->sheets_per_box, 2);
     }
 
     /** Cajas con bodega: solo cuentan las asignaciones cuyo contenedor de stock existe. */
@@ -90,7 +90,7 @@ class ImportContainerItem extends Model
     }
 
     /** Metros cuadrados según las medidas del producto (alto y ancho en cm). */
-    public static function squareMetersFor(?Product $product, int $sheets): ?float
+    public static function squareMetersFor(?Product $product, float $sheets): ?float
     {
         if (! $product || $product->alto <= 0 || $product->ancho <= 0) {
             return null;

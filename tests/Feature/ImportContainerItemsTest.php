@@ -44,7 +44,7 @@ class ImportContainerItemsTest extends TestCase
         $this->assertSame('MSKU123', $container->container_number);
         $this->assertCount(3, $container->items);
         $this->assertSame(10, $container->total_boxes);
-        $this->assertSame(492, $container->items->firstWhere('product_id', $a->id)->total_sheets);
+        $this->assertSame(492.0, $container->items->firstWhere('product_id', $a->id)->total_sheets);
 
         $this->actingAs($admin)->get(route('imports.edit', $container->import_id))
             ->assertOk()->assertSee('MSKU123')->assertSee('Espejo pink 4 mm');

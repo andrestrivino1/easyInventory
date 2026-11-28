@@ -102,6 +102,28 @@ class ImportLiquidationSyncTest extends TestCase
         $this->assertSame(4000.0, ImportLiquidation::where('import_id', $import->id)->first()->trm, 'Los costos no se pierden');
     }
 
+    /** @test Láminas por caja con decimales (60,12) en la importación y en la liquidación. */
+    public function sheets_per_box_accepts_decimals(): void
+    {
+        $product = $this->globalProduct('A', 'Espejo');
+        $import = $this->createImport([['product_id' => $product->id, 'boxes' => 10, 'sheets_per_box' => '60.12']]);
+        $item = $import->containers->first()->items->first();
+        $this->assertSame(60.12, $item->sheets_per_box);
+        $this->assertSame(601.2, $item->total_sheets);
+
+        $this->actingAs($this->admin)->get(route('imports.edit', $import->id))->assertOk()->assertSee('value="60.12"', false);
+
+        // Enteros siguen funcionando igual y la liquidación acepta decimales.
+        $this->actingAs($this->admin)->put(route('import-liquidations.update', [$import->id, 1]), [
+            'incoterm' => 'FOB', 'trm' => 4000,
+            'items' => [$item->id => ['fob_usd' => 1000, 'boxes' => 3, 'sheets_per_box' => '45.5', 'square_meters' => '']],
+        ])->assertSessionHasNoErrors();
+        $item->refresh();
+        $this->assertSame([3, 45.5, 136.5], [$item->boxes, $item->sheets_per_box, $item->total_sheets]);
+        $this->assertEquals(136.5, ImportLiquidation::first()->calculated_snapshot['result']['totals']['sheets']);
+        $this->actingAs($this->admin)->get(route('import-liquidations.edit', [$import->id, 1]))->assertOk()->assertSee('value="45.5"', false);
+    }
+
     /** @test Cantidades corregidas en la liquidación se guardan en la importación. */
     public function quantities_edited_in_the_liquidation_update_the_import(): void
     {
@@ -119,10 +141,10 @@ class ImportLiquidationSyncTest extends TestCase
             'items' => [$item->id => ['fob_usd' => 1000, 'boxes' => 3, 'sheets_per_box' => 50, 'square_meters' => '']],
         ])->assertSessionHasNoErrors();
         $item->refresh();
-        $this->assertSame([3, 50, 150], [$item->boxes, $item->sheets_per_box, $item->total_sheets], 'La importación quedó corregida');
+        $this->assertSame([3, 50.0, 150.0], [$item->boxes, $item->sheets_per_box, $item->total_sheets], 'La importación quedó corregida');
         $this->assertSame(669.78, $item->square_meters);
         $this->assertFalse($item->square_meters_manual);
-        $this->assertSame(150, ImportLiquidation::first()->calculated_snapshot['result']['totals']['sheets'], 'La liquidación usó las cantidades nuevas');
+        $this->assertEquals(150, ImportLiquidation::first()->calculated_snapshot['result']['totals']['sheets'], 'La liquidación usó las cantidades nuevas');
 
         // Metros escritos a mano: quedan fijos aunque cambie el producto.
         $this->actingAs($this->admin)->put(route('import-liquidations.update', [$import->id, 1]), [

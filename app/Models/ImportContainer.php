@@ -55,9 +55,9 @@ class ImportContainer extends Model
         return (int) $this->items->sum('boxes');
     }
 
-    public function getTotalSheetsAttribute(): int
+    public function getTotalSheetsAttribute(): float
     {
-        return (int) $this->items->sum('total_sheets');
+        return round((float) $this->items->sum('total_sheets'), 2);
     }
 
     /** Tiene al menos una referencia con cajas sin bodega. */

@@ -87,6 +87,14 @@ class ImportLiquidation extends Model
         return (float) array_sum(array_map(fn ($field) => (float) $this->{$field}, array_keys(self::COST_FIELDS)));
     }
 
+    /** 60.0 => 60 y 60.12 => 60.12: la huella no cambia para los valores enteros de antes. */
+    private static function plainNumber($value)
+    {
+        $value = (float) $value;
+
+        return floor($value) === $value ? (int) $value : round($value, 2);
+    }
+
     /** "Liquidación 2 · Subpartida 7005.29" */
     public static function titleFor(int $number, ?string $subheading = null): string
     {
@@ -148,7 +156,7 @@ class ImportLiquidation extends Model
             (float) ($row['container']->fraction ?: 1),
             $row['container']->total_boxes,
             $row['items']->sortBy('id')->map(fn ($item) => [
-                (int) $item->id, (int) $item->product_id, $item->boxes, $item->sheets_per_box,
+                (int) $item->id, (int) $item->product_id, $item->boxes, self::plainNumber($item->sheets_per_box),
             ])->values()->all(),
         ])->values()->all()));
     }
@@ -184,7 +192,7 @@ class ImportLiquidation extends Model
         return md5(json_encode($import->containers->sortBy('id')->map(fn ($container) => [
             (int) $container->id,
             $container->items->sortBy('id')->map(fn ($item) => [
-                (int) $item->id, (int) $item->product_id, $item->boxes, $item->sheets_per_box,
+                (int) $item->id, (int) $item->product_id, $item->boxes, self::plainNumber($item->sheets_per_box),
             ])->values()->all(),
         ])->values()->all()));
     }

@@ -265,7 +265,7 @@
                             </div>
                             <div>
                                 <label for="products[${productIndex}][sheets_per_box]">Láminas por caja*</label>
-                                <input type="number" name="products[${productIndex}][sheets_per_box]" min="1" value="${selectedSheets}" required oninput="calculateSheets(${productIndex}); updateWeightFromSheets(${productIndex}); calculateWeight(${productIndex});">
+                                <input type="number" name="products[${productIndex}][sheets_per_box]" min="0.01" step="0.01" value="${selectedSheets}" required oninput="calculateSheets(${productIndex}); updateWeightFromSheets(${productIndex}); calculateWeight(${productIndex});">
                             </div>
                             <div>
                                 <label for="products[${productIndex}][weight_per_box]">Peso por caja (kg)*</label>
@@ -345,8 +345,8 @@
 
             if (boxesInput && sheetsInput && totalDiv) {
                 const boxes = parseInt(boxesInput.value) || 0;
-                const sheets = parseInt(sheetsInput.value) || 0;
-                totalDiv.textContent = boxes * sheets;
+                const sheets = parseFloat(sheetsInput.value) || 0;
+                totalDiv.textContent = Math.round(boxes * sheets * 100) / 100;
             }
         }
 
@@ -362,7 +362,7 @@
             const alto = parseFloat(opt.dataset.alto) || 0;
             const ancho = parseFloat(opt.dataset.ancho) || 0;
             const pesoEmpaque = parseFloat(opt.dataset.pesoEmpaque) || 0;
-            const sheets = parseInt(sheetsInput.value) || 0;
+            const sheets = parseFloat(sheetsInput.value) || 0;
             if (calibre > 0 && alto > 0 && ancho > 0 && pesoEmpaque > 0 && sheets > 0) {
                 const altoMetros = alto / 100;
                 const anchoMetros = ancho / 100;

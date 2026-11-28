@@ -579,7 +579,7 @@
                     // Recalcular cantidad display (láminas→cajas si Buenaventura)
                     if (currentIsBuenaventura && preselectedQuantityRaw) {
                         const selOpt = select.selectedOptions[0];
-                        const unidades = selOpt ? parseInt(selOpt.getAttribute('data-unidades')) || 1 : 1;
+                        const unidades = selOpt ? parseFloat(selOpt.getAttribute('data-unidades')) || 1 : 1;
                         if (unidades > 1) {
                             const qInputEl = document.getElementById(`quantity-${currentIdx}`);
                             if (qInputEl) qInputEl.value = Math.round(preselectedQuantityRaw / unidades);
@@ -681,7 +681,7 @@
             const selectedOption = productSelect.selectedOptions[0];
 
             if (selectedOption && selectedOption.value) {
-                let stock = parseInt(selectedOption.getAttribute('data-stock')) || 0;
+                let stock = parseFloat(selectedOption.getAttribute('data-stock')) || 0;
                 const selectedContainerId = containerSelect ? parseInt(containerSelect.value) : null;
                 if (selectedContainerId) {
                     const productId   = parseInt(selectedOption.value);
@@ -693,7 +693,7 @@
                 }
 
                 const tipo     = selectedOption.getAttribute('data-tipo');
-                const unidades = parseInt(selectedOption.getAttribute('data-unidades')) || 1;
+                const unidades = parseFloat(selectedOption.getAttribute('data-unidades')) || 1;
                 const quantity = parseInt(quantityInput.value) || 0;
 
                 if (isBuenaventuraLocal) {

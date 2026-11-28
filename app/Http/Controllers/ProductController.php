@@ -95,7 +95,7 @@ class ProductController extends Controller
             'ancho' => 'nullable|numeric|min:0',
             'peso_empaque' => 'nullable|numeric|min:0',
             'tipo_medida' => 'nullable|in:unidad,caja',
-            'unidades_por_caja' => 'nullable|integer|min:0',
+            'unidades_por_caja' => 'nullable|numeric|min:0',
             'estado' => 'nullable|boolean',
         ]);
 
@@ -168,7 +168,7 @@ class ProductController extends Controller
             'ancho' => 'nullable|numeric|min:0',
             'peso_empaque' => 'nullable|numeric|min:0',
             'tipo_medida' => 'nullable|in:unidad,caja',
-            'unidades_por_caja' => 'nullable|integer|min:0',
+            'unidades_por_caja' => 'nullable|numeric|min:0',
             'estado' => 'nullable|boolean',
         ]);
         $data['estado'] = $data['estado'] ?? true;

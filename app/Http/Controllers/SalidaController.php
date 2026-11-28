@@ -264,7 +264,7 @@ class SalidaController extends Controller
                             $quantity = $received->quantity;
                             // Si es tipo caja, convertir a unidades
                             if ($product->tipo_medida === 'caja' && $product->unidades_por_caja > 0) {
-                                $quantity = $quantity * $product->unidades_por_caja;
+                                $quantity = round($quantity * $product->unidades_por_caja, 2);
                             }
                             $stock += $quantity;
                         }
@@ -303,13 +303,13 @@ class SalidaController extends Controller
                 if ($isBuenaventura) {
                     // Para Buenaventura: la cantidad viene en cajas, convertir a láminas
                     if ($product->tipo_medida === 'caja' && $product->unidades_por_caja > 0) {
-                        $quantity = $quantity * $product->unidades_por_caja;
+                        $quantity = round($quantity * $product->unidades_por_caja, 2);
                     }
                 }
                 // Para otras bodegas: la cantidad ya viene en láminas (unidades)
 
                 // Validar stock suficiente
-                if ($stock < $quantity) {
+                if (round($stock, 2) < round($quantity, 2)) {
                     DB::rollBack();
                     // Mostrar stock disponible según el tipo de bodega
                     $laminasDisponibles = $stock;
@@ -763,12 +763,12 @@ class SalidaController extends Controller
                 $quantity = $productData['quantity'];
                 if ($isBuenaventura) {
                     if ($product->tipo_medida === 'caja' && $product->unidades_por_caja > 0) {
-                        $quantity = $quantity * $product->unidades_por_caja;
+                        $quantity = round($quantity * $product->unidades_por_caja, 2);
                     }
                 }
 
                 // Validar stock suficiente
-                if ($stock < $quantity) {
+                if (round($stock, 2) < round($quantity, 2)) {
                     DB::rollBack();
                     $laminasDisponibles = $stock;
                     if ($isBuenaventura && $product->tipo_medida === 'caja' && $product->unidades_por_caja > 0) {
@@ -1016,7 +1016,7 @@ class SalidaController extends Controller
                         $quantity = $received->quantity;
                         // Si es tipo caja, convertir a unidades
                         if ($product->tipo_medida === 'caja' && $product->unidades_por_caja > 0) {
-                            $quantity = $quantity * $product->unidades_por_caja;
+                            $quantity = round($quantity * $product->unidades_por_caja, 2);
                         }
                         $stock += $quantity;
                     }

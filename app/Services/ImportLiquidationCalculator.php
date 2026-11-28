@@ -58,7 +58,7 @@ class ImportLiquidationCalculator
 
             foreach ($container['items'] as $item) {
                 $itemBoxes = (int) $item['boxes'];
-                $sheets = (int) $item['sheets'];
+                $sheets = (float) $item['sheets'];
                 $fob = (float) $item['fob'];
                 $weight = $allBoxes > 0 ? $itemBoxes / $allBoxes : null;
                 $itemFreight = $weight === null ? 0.0 : $freight * $weight;
