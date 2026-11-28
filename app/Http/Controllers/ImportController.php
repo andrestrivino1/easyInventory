@@ -265,12 +265,13 @@ class ImportController extends Controller
     // PROVIDER: Form to create an import
     public function create()
     {
-        if (!in_array(Auth::user()->rol, ['importer', 'admin'])) {
+        // El funcionario también ingresa importaciones (eligiendo el proveedor, como el admin).
+        if (!in_array(Auth::user()->rol, ['importer', 'admin', 'funcionario'])) {
             abort(403);
         }
 
         $providers = [];
-        if (Auth::user()->rol === 'admin') {
+        if (in_array(Auth::user()->rol, ['admin', 'funcionario'], true)) {
             $providers = User::where('rol', 'importer')->get();
         }
 
@@ -282,8 +283,12 @@ class ImportController extends Controller
     // PROVIDER: Store new import
     public function store(Request $request)
     {
-        if (!in_array(Auth::user()->rol, ['importer', 'admin'])) {
+        if (!in_array(Auth::user()->rol, ['importer', 'admin', 'funcionario'])) {
             abort(403);
+        }
+        // La importación es del proveedor: el funcionario debe elegirlo.
+        if (Auth::user()->rol === 'funcionario') {
+            $request->validate(['provider_id' => 'required'], ['provider_id.required' => 'Seleccione el proveedor de la importación.']);
         }
         ImportContainerSync::dropBlankItems($request);
 
@@ -305,7 +310,7 @@ class ImportController extends Controller
             'shipping_company' => 'nullable|string|max:255',
             'free_days_at_dest' => 'nullable|integer|min:0',
             'credit_time' => 'nullable|in:15,30,45',
-            'provider_id' => 'nullable|exists:users,id',
+            'provider_id' => ['nullable', \Illuminate\Validation\Rule::exists('users', 'id')->where('rol', 'importer')],
             'reception_yard' => ['nullable', \Illuminate\Validation\Rule::in(Import::RECEPTION_YARDS)],
         ], ImportContainerSync::messages());
 
@@ -365,7 +370,7 @@ class ImportController extends Controller
 
         // Determine user_id
         $userId = Auth::id();
-        if (Auth::user()->rol === 'admin' && !empty($data['provider_id'])) {
+        if (in_array(Auth::user()->rol, ['admin', 'funcionario'], true) && !empty($data['provider_id'])) {
             $userId = $data['provider_id'];
         }
 
@@ -374,8 +379,8 @@ class ImportController extends Controller
             'commercial_invoice_number' => $data['commercial_invoice_number'] ?? null,
             'proforma_invoice_number' => $data['proforma_invoice_number'] ?? null,
             'bl_number' => $data['bl_number'] ?? null,
-            // Solo el admin elige la bodega de recepción (spec 009, US5a).
-            'reception_yard' => Auth::user()->rol === 'admin' ? ($data['reception_yard'] ?? null) : null,
+            // Admin y funcionario eligen la bodega de recepción (spec 009, US5a).
+            'reception_yard' => in_array(Auth::user()->rol, ['admin', 'funcionario'], true) ? ($data['reception_yard'] ?? null) : null,
             'origin' => $data['origin'] ?? null,
             'destination' => 'Colombia', // Always Colombia
             'departure_date' => $data['departure_date'] ?? null,
@@ -405,13 +410,20 @@ class ImportController extends Controller
         // Contenedores: se guardan si tienen número o al menos una referencia
         DB::transaction(fn () => app(ImportContainerSync::class)->sync($import, $request, $request->input('containers', [])));
 
+        if (Auth::user()->rol === 'funcionario') {
+            return redirect()->route('imports.funcionario-index')->with('success', "Importación {$import->do_code} creada.");
+        }
+        if (Auth::user()->rol === 'admin') {
+            return redirect()->route('imports.index')->with('success', "Importación {$import->do_code} creada.");
+        }
+
         return redirect()->route('imports.provider-index')->with('success', 'Import submitted successfully!');
     }
 
     // PROVIDER: Edit their own import | ADMIN: Edit any import
     public function edit($id)
     {
-        if (Auth::user()->rol === 'admin') {
+        if (in_array(Auth::user()->rol, ['admin', 'funcionario'], true)) {
             $import = Import::with('containers.items.product')->findOrFail($id);
         } else {
             $import = Import::with('containers.items.product')->where('id', $id)->where('user_id', Auth::id())->firstOrFail();
@@ -423,7 +435,7 @@ class ImportController extends Controller
 
     public function update(Request $request, $id)
     {
-        if (Auth::user()->rol === 'admin') {
+        if (in_array(Auth::user()->rol, ['admin', 'funcionario'], true)) {
             $import = Import::with('containers')->findOrFail($id);
         } else {
             $import = Import::with('containers')->where('id', $id)->where('user_id', Auth::id())->firstOrFail();
@@ -452,8 +464,8 @@ class ImportController extends Controller
             'reception_yard' => ['nullable', \Illuminate\Validation\Rule::in(array_filter(array_merge(Import::RECEPTION_YARDS, [$import->reception_yard])))],
         ], ImportContainerSync::messages());
 
-        // Solo el admin elige la bodega de recepción (spec 009, US5a).
-        if (Auth::user()->rol !== 'admin' || ! $request->has('reception_yard')) {
+        // Admin y funcionario eligen la bodega de recepción (spec 009, US5a).
+        if (! in_array(Auth::user()->rol, ['admin', 'funcionario'], true) || ! $request->has('reception_yard')) {
             unset($data['reception_yard']);
         }
 
@@ -537,6 +549,9 @@ class ImportController extends Controller
 
         if (Auth::user()->rol === 'admin') {
             return redirect()->route('imports.index')->with('success', 'Importación actualizada correctamente.');
+        }
+        if (Auth::user()->rol === 'funcionario') {
+            return redirect()->route('imports.funcionario-index')->with('success', 'Importación actualizada correctamente.');
         }
         return redirect()->route('imports.provider-index')->with('success', 'Import updated successfully!');
     }

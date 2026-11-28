@@ -193,7 +193,7 @@
             <form action="{{ route('imports.store') }}" method="POST" enctype="multipart/form-data" autocomplete="off">
                 @csrf
 
-                @if(Auth::user()->rol == 'admin')
+                @if(in_array(Auth::user()->rol, ['admin', 'funcionario']))
                     <div class="form-group">
                         <label for="provider_id">{{ __('common.proveedor') }}</label>
                         <select name="provider_id" id="provider_id" class="@error('provider_id') is-invalid @enderror">

@@ -1,5 +1,5 @@
-{{-- Bodega de recepción (patio/agencia donde se descarga). Solo la elige el admin (spec 009, US5a). --}}
-@if(Auth::user()->rol === 'admin')
+{{-- Bodega de recepción (patio/agencia donde se descarga). La eligen admin y funcionario (spec 009, US5a). --}}
+@if(in_array(Auth::user()->rol, ['admin', 'funcionario']))
     @php
         $current = old('reception_yard', optional($import ?? null)->reception_yard);
         $yards = \App\Models\Import::RECEPTION_YARDS;

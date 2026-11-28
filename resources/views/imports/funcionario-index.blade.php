@@ -281,6 +281,7 @@
 <div class="table-container">
     <div class="table-header">
         <h2>Importaciones - Vista Funcionario</h2>
+        <a href="{{ route('imports.create') }}" class="ei-btn ei-btn-primary"><i class="bi bi-plus-lg"></i> Nueva importación</a>
     </div>
     
     <!-- Filtros y Búsqueda -->
