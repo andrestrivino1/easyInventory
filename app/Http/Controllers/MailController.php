@@ -39,11 +39,14 @@ class MailController extends Controller
         $messages = null;
         $error = null;
 
+        $unread = [];
+
         if ($this->mailbox->isConfigured()) {
             try {
                 $folders = $this->mailbox->folders();
                 $messages = $this->mailbox->messages($folder, (int) $request->query('page', 1), $search);
                 $messages->withPath(route('mail.index'))->appends(array_filter(['folder' => $folder, 'q' => $search]));
+                $unread = $this->mailbox->unreadByFolder();
             } catch (MailboxException $e) {
                 $error = $e->getMessage();
             }
@@ -53,9 +56,12 @@ class MailController extends Controller
             'configured' => $this->mailbox->isConfigured(),
             'folder' => $folder,
             'folders' => $folders,
+            'unread' => $unread,
+            'special' => self::specialFolders($folders),
             'messages' => $messages,
             'search' => $search,
             'error' => $error,
+            'signature' => self::signatureHtml(Auth::user()),
         ]);
     }
 
@@ -71,7 +77,29 @@ class MailController extends Controller
 
         $hasRemoteImages = $message['html'] && preg_match('/<img[^>]+src=["\']?https?:/i', $message['html']);
 
-        return view('mail.show', compact('message', 'folder', 'hasRemoteImages'));
+        try {
+            $folders = $this->mailbox->folders();
+            $unread = $this->mailbox->unreadByFolder();
+        } catch (MailboxException $e) {
+            [$folders, $unread] = [[], []];
+        }
+        $special = self::specialFolders($folders);
+        $signature = self::signatureHtml(Auth::user());
+
+        // Borradores para abrir la ventana de redactar ya rellena, sin recargar.
+        $drafts = [];
+        foreach (['reply', 'reply_all', 'forward'] as $mode) {
+            $drafts[$mode] = $this->draftFrom($mode, $message);
+        }
+        $drafts['forward']['forward'] = [
+            'folder' => $folder,
+            'uid' => $uid,
+            'attachments' => collect($message['attachments'])
+                ->reject(fn ($a) => $a['inline'] && $a['content_id'])
+                ->map(fn ($a, $index) => ['index' => $index, 'name' => $a['name']])->values()->all(),
+        ];
+
+        return view('mail.show', compact('message', 'folder', 'hasRemoteImages', 'folders', 'unread', 'special', 'signature', 'drafts'));
     }
 
     /**
@@ -156,7 +184,18 @@ class MailController extends Controller
             $draft['subject'] = $draft['subject'] ?: $system['subject'];
         }
 
-        return view('mail.compose', compact('mode', 'folder', 'uid', 'draft', 'original', 'system'));
+        $signature = self::signatureHtml(Auth::user());
+        [$folders, $unread] = [[], []];
+        if ($this->mailbox->isConfigured()) {
+            try {
+                $folders = $this->mailbox->folders();
+                $unread = $this->mailbox->unreadByFolder();
+            } catch (MailboxException $e) {
+                // El menú lateral queda vacío; se puede redactar igual.
+            }
+        }
+
+        return view('mail.compose', compact('mode', 'folder', 'uid', 'draft', 'original', 'system', 'signature', 'folders', 'unread'));
     }
 
     public function send(Request $request)
@@ -165,8 +204,10 @@ class MailController extends Controller
         $data = $request->validate([
             'to' => 'required|string|max:2000',
             'cc' => 'nullable|string|max:2000',
+            'bcc' => 'nullable|string|max:2000',
             'subject' => 'required|string|max:255',
             'body' => 'nullable|string|max:200000',
+            'body_html' => 'nullable|string|max:500000',
             'attachments' => 'nullable|array',
             'attachments.*' => 'file|max:' . $maxKb,
             'forward_folder' => 'nullable|string|max:255',
@@ -179,6 +220,7 @@ class MailController extends Controller
 
         $to = $this->emails($data['to'], 'to');
         $cc = $this->emails($data['cc'] ?? '', 'cc');
+        $bcc = $this->emails($data['bcc'] ?? '', 'bcc');
 
         // Adjuntos: subidos, reenviados del correo original y documentos del sistema.
         $files = [];
@@ -203,7 +245,14 @@ class MailController extends Controller
             return back()->withInput()->withErrors(['attachments' => 'Los adjuntos pasan de ' . round($maxKb / 1024) . ' MB en total.']);
         }
 
-        $mail = new ComposedMail($data['subject'], (string) ($data['body'] ?? ''), $files, $data['in_reply_to'] ?? null);
+        // El editor manda HTML; se sanea igual que un correo recibido (sin scripts ni formularios).
+        $html = isset($data['body_html']) && trim(strip_tags($data['body_html'], '<img>')) !== ''
+            ? app(HtmlSanitizer::class)->clean($data['body_html'])
+            : nl2br(e((string) ($data['body'] ?? '')));
+        $user = Auth::user();
+        $logo = $user->email_signature_logo ? \Illuminate\Support\Facades\Storage::path($user->email_signature_logo) : null;
+
+        $mail = new ComposedMail($data['subject'], $html, $files, $data['in_reply_to'] ?? null, $logo, $logo ? route('mail.signature.logo') : null);
         $log = [
             'user_id' => Auth::id(),
             'to' => implode(', ', $to),
@@ -215,7 +264,7 @@ class MailController extends Controller
         ];
 
         try {
-            Mail::to($to)->cc($cc)->send($mail);
+            Mail::to($to)->cc($cc)->bcc($bcc)->send($mail);
         } catch (Throwable $e) {
             EmailLog::create($log + ['status' => 'fallido', 'error' => mb_substr($e->getMessage(), 0, 2000)]);
 
@@ -268,6 +317,186 @@ class MailController extends Controller
         ]);
     }
 
+    /** Acciones sobre uno o varios correos: leído/no leído, destacar, archivar, eliminar. */
+    public function bulk(Request $request)
+    {
+        $data = $request->validate([
+            'action' => 'required|in:read,unread,star,unstar,archive,delete,move',
+            'folder' => 'required|string|max:255',
+            'target' => 'nullable|string|max:255',
+            'uids' => 'required|array|min:1',
+            'uids.*' => 'integer|min:1',
+        ]);
+        $folder = $data['folder'];
+        $uids = array_map('intval', $data['uids']);
+        $special = self::specialFolders($this->mailbox->folders());
+
+        try {
+            switch ($data['action']) {
+                case 'read':
+                case 'unread':
+                    $this->mailbox->setFlag($folder, $uids, 'seen', $data['action'] === 'read');
+                    break;
+                case 'star':
+                case 'unstar':
+                    $this->mailbox->setFlag($folder, $uids, 'flagged', $data['action'] === 'star');
+                    break;
+                default:
+                    $target = $data['action'] === 'move'
+                        ? ($data['target'] ?? null)
+                        : ($special[$data['action'] === 'archive' ? 'archive' : 'trash'] ?? null);
+                    if (! $target) {
+                        throw new MailboxException('No se encontró la carpeta de destino en el buzón.');
+                    }
+                    $this->mailbox->move($folder, $uids, $target);
+            }
+        } catch (MailboxException $e) {
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'error' => $e->getMessage()], 422)
+                : back()->with('error', $e->getMessage());
+        }
+
+        $labels = [
+            'read' => 'Marcado como leído', 'unread' => 'Marcado como no leído', 'star' => 'Destacado',
+            'unstar' => 'Sin destacar', 'archive' => 'Archivado', 'delete' => 'Movido a la Papelera', 'move' => 'Movido',
+        ];
+        $message = $labels[$data['action']] . (count($uids) > 1 ? ' (' . count($uids) . ' correos)' : '') . '.';
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => $message]);
+        }
+
+        // Tras archivar/eliminar desde la lectura, se vuelve a la carpeta.
+        // Solo se vuelve a direcciones del propio módulo (evita redirigir a otro sitio).
+        $back = (string) $request->input('back');
+        $insideModule = $back !== '' && str_starts_with($back, route('mail.index'));
+
+        return $insideModule
+            ? redirect()->to($back)->with('success', $message)
+            : redirect()->route('mail.index', ['folder' => $folder])->with('success', $message);
+    }
+
+    /** No leídos de Recibidos para la campana (JSON, se consulta cada pocos minutos). */
+    public function unread()
+    {
+        if (! $this->mailbox->isConfigured()) {
+            return response()->json(['configured' => false, 'count' => 0]);
+        }
+
+        try {
+            return response()->json(['configured' => true, 'count' => $this->mailbox->unreadCount()]);
+        } catch (MailboxException $e) {
+            return response()->json(['configured' => true, 'count' => null, 'error' => true]);
+        }
+    }
+
+    /** Botón Actualizar: olvida la caché y vuelve a pedir la carpeta al servidor. */
+    public function refresh(Request $request)
+    {
+        $this->mailbox->refresh();
+
+        return redirect()->route('mail.index', array_filter([
+            'folder' => $this->folderParam($request),
+            'q' => $request->query('q'),
+        ]));
+    }
+
+    /**
+     * Carpetas especiales por nombre: ['inbox', 'sent', 'drafts', 'spam', 'trash', 'archive', 'scheduled'] => ruta.
+     * @param array<int, array{path:string, name:string}> $folders
+     */
+    public static function specialFolders(array $folders): array
+    {
+        $aliases = [
+            'inbox' => ['inbox'], 'sent' => ['sent', 'sent items', 'sent messages', 'enviados'],
+            'drafts' => ['drafts', 'borradores'], 'spam' => ['spam', 'junk', 'junk e-mail'],
+            'trash' => ['trash', 'deleted items', 'deleted messages', 'papelera'], 'archive' => ['archive', 'archivo'],
+            'scheduled' => ['scheduled'],
+        ];
+        $found = [];
+        foreach ($folders as $folder) {
+            $name = strtolower(trim(preg_replace('/^INBOX[.\/]/i', '', $folder['path'])));
+            foreach ($aliases as $key => $names) {
+                if (! isset($found[$key]) && in_array($name, $names, true)) {
+                    $found[$key] = $folder['path'];
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    public function signature()
+    {
+        $user = Auth::user();
+
+        [$folders, $unread] = [[], []];
+        if ($this->mailbox->isConfigured()) {
+            try {
+                $folders = $this->mailbox->folders();
+                $unread = $this->mailbox->unreadByFolder();
+            } catch (MailboxException $e) {
+                // Sin menú lateral; la firma se edita igual.
+            }
+        }
+
+        return view('mail.signature', [
+            'folders' => $folders,
+            'unread' => $unread,
+            'signature' => self::signatureHtml($user),
+            'html' => $user->email_signature,
+            'logoUrl' => $user->email_signature_logo ? route('mail.signature.logo') . '?v=' . md5($user->email_signature_logo) : null,
+            'preview' => self::signatureHtml($user),
+        ]);
+    }
+
+    public function signatureUpdate(Request $request, HtmlSanitizer $sanitizer)
+    {
+        $data = $request->validate([
+            'signature_html' => 'nullable|string|max:50000',
+            'logo' => 'nullable|image|mimes:png,jpg,jpeg,gif|max:512',
+            'remove_logo' => 'nullable|boolean',
+        ]);
+        $user = Auth::user();
+        $html = trim((string) ($data['signature_html'] ?? ''));
+        $user->email_signature = trim(strip_tags($html, '<img>')) === '' ? null : $sanitizer->clean($html);
+
+        if ($request->boolean('remove_logo') || $request->hasFile('logo')) {
+            if ($user->email_signature_logo) {
+                \Illuminate\Support\Facades\Storage::delete($user->email_signature_logo);
+            }
+            $user->email_signature_logo = $request->hasFile('logo')
+                ? $request->file('logo')->store('signatures')
+                : null;
+        }
+        $user->save();
+
+        return redirect()->route('mail.signature')->with('success', 'Firma guardada.');
+    }
+
+    /** Logo de la firma del usuario (para el editor; al enviar va incrustado en el correo). */
+    public function signatureLogo()
+    {
+        $path = Auth::user()->email_signature_logo;
+        abort_unless($path && \Illuminate\Support\Facades\Storage::exists($path), 404);
+
+        return \Illuminate\Support\Facades\Storage::response($path, null, ['Cache-Control' => 'private, max-age=86400']);
+    }
+
+    /** Bloque de firma para insertar en el editor (texto + logo), o null si no tiene. */
+    public static function signatureHtml($user): ?string
+    {
+        if (! $user->email_signature && ! $user->email_signature_logo) {
+            return null;
+        }
+
+        $logo = $user->email_signature_logo
+            ? '<div><img src="' . e(route('mail.signature.logo')) . '" alt="" style="max-height:90px; max-width:260px;"></div>'
+            : '';
+
+        return '<div class="ei-signature">' . ($user->email_signature ?? '') . $logo . '</div>';
+    }
+
     private function folderParam(Request $request): string
     {
         $folder = (string) $request->query('folder', $request->input('folder', 'INBOX'));
@@ -288,7 +517,6 @@ class MailController extends Controller
     {
         $sender = trim(($original['from_name'] ? $original['from_name'] . ' ' : '') . '<' . $original['from_email'] . '>');
         $date = $original['date'] ? $original['date']->format('d/m/Y H:i') : '';
-        $quoted = collect(preg_split('/\R/', (string) $original['text']))->map(fn ($l) => '> ' . $l)->implode("\n");
         $own = mb_strtolower((string) config('mail.from.address'));
         $replyTo = $original['reply_to'] ? $original['reply_to'] : [$sender];
 
@@ -297,7 +525,8 @@ class MailController extends Controller
                 'to' => '',
                 'cc' => '',
                 'subject' => preg_match('/^(fwd?|rv):/i', $original['subject']) ? $original['subject'] : 'RV: ' . $original['subject'],
-                'body' => "\n\n---------- Mensaje reenviado ----------\nDe: {$sender}\nFecha: {$date}\nAsunto: {$original['subject']}\n\n" . $original['text'],
+                'body' => '<br><br>---------- Mensaje reenviado ----------<br>De: ' . e($sender) . '<br>Fecha: ' . e($date)
+                    . '<br>Asunto: ' . e($original['subject']) . '<br><br>' . nl2br(e((string) $original['text'])),
                 'in_reply_to' => null,
             ];
         }
@@ -312,7 +541,8 @@ class MailController extends Controller
             'to' => collect($replyTo)->map(fn ($a) => preg_match('/<([^>]+)>/', $a, $m) ? $m[1] : $a)->implode(', '),
             'cc' => collect(explode(', ', $cc))->filter()->map(fn ($a) => preg_match('/<([^>]+)>/', $a, $m) ? $m[1] : $a)->implode(', '),
             'subject' => preg_match('/^re:/i', $original['subject']) ? $original['subject'] : 'Re: ' . $original['subject'],
-            'body' => "\n\nEl {$date}, {$sender} escribió:\n{$quoted}",
+            'body' => '<br><br><div>El ' . e($date) . ', ' . e($sender) . ' escribió:</div>'
+                . '<blockquote style="margin:0 0 0 .8ex; border-left:1px solid #ccc; padding-left:1ex;">' . nl2br(e((string) $original['text'])) . '</blockquote>',
             'in_reply_to' => $original['message_id'] ?: null,
         ];
     }

@@ -105,6 +105,7 @@
     <header class="main-header">
         <span class="page-title">{{ __('common.panel_inventario') }}</span>
         <div style="display: flex; align-items: center; gap: 20px; margin-left: auto;">
+            @include('partials.mail-bell')
             @include('partials.theme-picker')
             <!-- Language Selector -->
             <div class="language-selector">

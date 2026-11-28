@@ -21,7 +21,7 @@ class FakeMailbox implements Mailbox
         $this->messages = [
             7 => [
                 'uid' => 7, 'subject' => 'Proforma VJP26-060', 'from_name' => 'Rider Glass', 'from_email' => 'sales@rider.test',
-                'date' => Carbon::parse('2026-11-27 09:30'), 'seen' => false, 'has_attachments' => true,
+                'date' => Carbon::parse('2026-11-27 09:30'), 'seen' => false, 'flagged' => false, 'has_attachments' => true,
                 'to' => ['Importaciones <importaciones@jyp.test>'], 'cc' => ['Ana <ana@jyp.test>'], 'reply_to' => [],
                 'message_id' => '<abc@rider.test>',
                 'html' => '<p onclick="steal()">Hola <b>Pablo</b></p><script>alert(1)</script><img src="https://tracker.test/p.gif"><a href="javascript:alert(2)">x</a><img src="cid:logo1">',
@@ -33,7 +33,7 @@ class FakeMailbox implements Mailbox
             ],
             5 => [
                 'uid' => 5, 'subject' => 'Llegada contenedor', 'from_name' => '', 'from_email' => 'naviera@ship.test',
-                'date' => Carbon::parse('2026-11-20 15:00'), 'seen' => true, 'has_attachments' => false,
+                'date' => Carbon::parse('2026-11-20 15:00'), 'seen' => true, 'flagged' => true, 'has_attachments' => false,
                 'to' => [], 'cc' => [], 'reply_to' => [], 'message_id' => '', 'html' => null, 'text' => 'Llega el lunes.', 'attachments' => [],
             ],
         ];
@@ -48,7 +48,7 @@ class FakeMailbox implements Mailbox
     {
         $this->guard();
 
-        return [['path' => 'INBOX', 'name' => 'INBOX'], ['path' => 'INBOX.Sent', 'name' => 'Sent']];
+        return [['path' => 'INBOX', 'name' => 'INBOX'], ['path' => 'INBOX.Sent', 'name' => 'Sent'], ['path' => 'INBOX.Trash', 'name' => 'Trash'], ['path' => 'INBOX.Archive', 'name' => 'Archive']];
     }
 
     public function messages(string $folder, int $page, ?string $search = null): LengthAwarePaginator
@@ -56,7 +56,7 @@ class FakeMailbox implements Mailbox
         $this->guard();
         $items = collect($this->messages)
             ->filter(fn ($m) => ! $search || stripos($m['subject'] . ' ' . $m['from_email'] . ' ' . $m['text'], $search) !== false)
-            ->map(fn ($m) => array_intersect_key($m, array_flip(['uid', 'subject', 'from_name', 'from_email', 'date', 'seen', 'has_attachments'])))
+            ->map(fn ($m) => array_intersect_key($m, array_flip(['uid', 'subject', 'from_name', 'from_email', 'date', 'seen', 'flagged', 'has_attachments'])))
             ->values();
 
         return new LengthAwarePaginator($items, $items->count(), 25, $page);
@@ -82,6 +82,45 @@ class FakeMailbox implements Mailbox
         }
 
         return ['name' => $meta['name'], 'mime' => $meta['mime'], 'content' => 'CONTENIDO-' . $meta['name']];
+    }
+
+    public int $refreshed = 0;
+    public array $moved = [];
+
+    public function setFlag(string $folder, array $uids, string $flag, bool $on): void
+    {
+        $this->guard();
+        foreach ($uids as $uid) {
+            if (isset($this->messages[$uid])) {
+                $this->messages[$uid][$flag === 'seen' ? 'seen' : 'flagged'] = $on;
+            }
+        }
+    }
+
+    public function move(string $folder, array $uids, string $target): void
+    {
+        $this->guard();
+        foreach ($uids as $uid) {
+            $this->moved[] = [$uid, $target];
+            unset($this->messages[$uid]);
+        }
+    }
+
+    public function unreadByFolder(): array
+    {
+        return ['INBOX' => $this->unreadCount(), 'INBOX.Sent' => 0];
+    }
+
+    public function unreadCount(): int
+    {
+        $this->guard();
+
+        return collect($this->messages)->where('seen', false)->count();
+    }
+
+    public function refresh(): void
+    {
+        $this->refreshed++;
     }
 
     public function appendToSent(string $raw): void

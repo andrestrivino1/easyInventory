@@ -81,6 +81,12 @@ Route::middleware(['auth'])->prefix('correo')->name('mail.')->group(function () 
     Route::get('redactar', [$mail, 'compose'])->name('compose');
     Route::post('enviar', [$mail, 'send'])->name('send');
     Route::get('probar', [$mail, 'test'])->name('test');
+    Route::get('actualizar', [$mail, 'refresh'])->name('refresh');
+    Route::get('no-leidos', [$mail, 'unread'])->name('unread');
+    Route::post('acciones', [$mail, 'bulk'])->name('bulk');
+    Route::get('firma', [$mail, 'signature'])->name('signature');
+    Route::post('firma', [$mail, 'signatureUpdate'])->name('signature.update');
+    Route::get('firma/logo', [$mail, 'signatureLogo'])->name('signature.logo');
     Route::get('mensaje/{uid}', [$mail, 'show'])->whereNumber('uid')->name('show');
     Route::get('mensaje/{uid}/cuerpo', [$mail, 'body'])->whereNumber('uid')->name('body');
     Route::get('mensaje/{uid}/adjunto/{index}', [$mail, 'attachment'])->whereNumber('uid')->whereNumber('index')->name('attachment');

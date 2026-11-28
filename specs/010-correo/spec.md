@@ -54,6 +54,20 @@ Desde la liquidación de importación (spec 009) un botón **"Enviar por correo"
 **Acceptance Scenarios**:
 1. **Given** una liquidación guardada, **When** se pulsa "Enviar por correo", **Then** el formulario trae el PDF adjunto y el asunto prellenado.
 
+### User Story 5 - Correo al estilo de un cliente web (Priority: P1)
+
+Pedido el 2026-11-28: "que este módulo de correo sea igual a Gmail" (estilo, no marca).
+
+- Menú lateral con **Redactar** y carpetas con su número de no leídos; búsqueda arriba.
+- Bandeja con casillas, seleccionar todo, **Actualizar**, marcar leído/no leído, **destacar** (estrella), **archivar** y **eliminar** (a la Papelera), paginación "1–25 de N".
+- Lectura en el mismo marco con avatar, remitente, destinatarios y acciones.
+- **Redactar** en ventana flotante (minimizar, ampliar, descartar), con CC/CCO, editor con formato (negrita, cursiva, subrayado, color, listas, cita, enlaces), adjuntos como fichas y envío en HTML con versión en texto.
+- **Firma** por usuario (texto con formato + logo). Se inserta sola al redactar, responder y reenviar, se puede quitar por correo, y el logo viaja incrustado (cid).
+
+### User Story 6 - Campana de notificaciones (Priority: P2)
+
+Una campana en la barra superior (admin) muestra los correos sin leer de Recibidos. Se consulta aparte (no frena la página), cada 2 minutos y al volver a la pestaña; se mueve cuando llega algo nuevo. El servidor guarda el número 1 minuto.
+
 ### Edge Cases
 - Servidor IMAP lento o caído: tiempo de espera de 15 s y mensaje claro; el resto del sistema sigue funcionando.
 - Correos muy grandes: la lista no descarga cuerpos ni adjuntos; el adjunto se baja solo al pedirlo.

@@ -35,6 +35,24 @@ interface Mailbox
     /** @return array{name:string, mime:string, content:string} */
     public function attachment(string $folder, int $uid, int $index): array;
 
+    /**
+     * Pone o quita una marca en varios correos: 'seen' (leído) o 'flagged' (destacado).
+     * @param int[] $uids
+     */
+    public function setFlag(string $folder, array $uids, string $flag, bool $on): void;
+
+    /** Mueve correos a otra carpeta (archivar, eliminar = Papelera). @param int[] $uids */
+    public function move(string $folder, array $uids, string $target): void;
+
+    /** No leídos por carpeta: [ruta => cantidad] (para el menú lateral). */
+    public function unreadByFolder(): array;
+
+    /** Correos sin leer en Recibidos (para la campana de notificaciones). */
+    public function unreadCount(): int;
+
+    /** Olvida lo guardado en caché (carpetas, no leídos) para ver lo último del servidor. */
+    public function refresh(): void;
+
     /** Guarda una copia (MIME completo) en la carpeta de enviados. */
     public function appendToSent(string $raw): void;
 

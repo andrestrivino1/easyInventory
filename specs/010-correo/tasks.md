@@ -26,6 +26,15 @@
 - [X] T012 Página "Probar conexión" (IMAP y SMTP).
 - [ ] T013 Confirmar P-1, P-2 y P-3 con Pablo; configurar el `.env` de producción (lo hace el usuario: contiene la contraseña del buzón).
 
+## Phase 6: Segunda iteración (2026-11-28)
+- [X] T014 Lista de la bandeja en 2 órdenes IMAP (21 s -> 2,4 s) y caché del correo abierto (10 min) y de las carpetas.
+- [X] T015 Envío desde producción por el servidor local (`localhost:25`): GoDaddy bloquea SMTP externo desde el hosting.
+- [X] T016 [US5] Marco tipo cliente web: menú lateral con no leídos por carpeta, acciones en lote (`POST correo/acciones`), estrella, archivar, eliminar, Actualizar (`correo/actualizar`).
+- [X] T017 [US5] Ventana flotante de redactar con editor HTML, CC/CCO y adjuntos; envío HTML + texto, saneado con `HtmlSanitizer`.
+- [X] T018 [US5] Firma por usuario (`users.email_signature`, `email_signature_logo`; `correo/firma`), logo incrustado al enviar.
+- [X] T019 [US6] Campana (`partials/mail-bell`, `GET correo/no-leidos`).
+- [X] T020 Decodificación de encabezados MIME (nombres y asuntos con tildes) en la lista rápida y en la lectura.
+
 ## Notas de implementación (2026-11-27)
 
 - Pruebas: `tests/Feature/MailModuleTest.php` (7) con `Tests\Feature\Fakes\FakeMailbox` y el mailer `array`. Suite: 182 pruebas, solo las 14 fallas previas.

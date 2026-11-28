@@ -36,7 +36,8 @@ class MailModuleTest extends TestCase
     public function the_inbox_lists_messages_searches_and_is_admin_only(): void
     {
         $this->actingAs($this->admin)->get(route('mail.index'))->assertOk()
-            ->assertSee('Proforma VJP26-060')->assertSee('Llegada contenedor')->assertSee('Recibidos')->assertSee('is-unread', false);
+            ->assertSee('Proforma VJP26-060')->assertSee('Llegada contenedor')->assertSee('Recibidos')->assertSee('Papelera')->assertSee('class="is-read"', false)
+            ->assertSee('mc-folder-count', false)->assertSee('id="mail-bell"', false);
 
         $this->actingAs($this->admin)->get(route('mail.index', ['q' => 'proforma']))->assertOk()
             ->assertSee('Proforma VJP26-060')->assertDontSee('Llegada contenedor');
@@ -132,8 +133,8 @@ class MailModuleTest extends TestCase
     public function reply_and_forward_prefill_the_form_and_forward_original_attachments(): void
     {
         $this->actingAs($this->admin)->get(route('mail.compose', ['mode' => 'reply_all', 'uid' => 7]))->assertOk()
-            ->assertSee('value="sales@rider.test"', false)->assertSee('ana@jyp.test')->assertDontSee('value="importaciones@jyp.test', false)
-            ->assertSee('Re: Proforma VJP26-060')->assertSee('&gt; Hola Pablo', false)->assertSee('&lt;abc@rider.test&gt;', false);
+            ->assertSee('"to":"sales@rider.test"', false)->assertSee('ana@jyp.test')->assertDontSee('"to":"importaciones@jyp.test', false)
+            ->assertSee('Re: Proforma VJP26-060')->assertSee('Hola Pablo')->assertSee('abc@rider.test');
 
         $this->actingAs($this->admin)->get(route('mail.compose', ['mode' => 'forward', 'uid' => 7]))->assertOk()
             ->assertSee('RV: Proforma VJP26-060')->assertSee('proforma.pdf');
@@ -157,7 +158,7 @@ class MailModuleTest extends TestCase
             ->assertSee(route('mail.compose', ['attach' => 'import_liquidation:' . $import->id . ':1']), false);
 
         $this->actingAs($this->admin)->get(route('mail.compose', ['attach' => 'import_liquidation:' . $import->id . ':1']))->assertOk()
-            ->assertSee('Liquidacion-VJP26-500.pdf')->assertSee('Liquidación VJP26-500 · Liquidación 1');
+            ->assertSee('Liquidacion-VJP26-500.pdf')->assertSee('VJP26-500');
 
         $this->actingAs($this->admin)->post(route('mail.send'), [
             'to' => 'gerencia@x.test', 'subject' => 'Liquidación', 'attach' => 'import_liquidation:' . $import->id . ':1',
@@ -168,5 +169,84 @@ class MailModuleTest extends TestCase
         $this->assertSame('import_liquidation:' . $import->id . ':1', $log->context);
 
         $this->actingAs($this->admin)->get(route('mail.compose', ['attach' => 'import_liquidation:999:1']))->assertNotFound();
+    }
+
+    /** @test Acciones tipo Gmail: leído/no leído, destacar, archivar, eliminar. */
+    public function bulk_actions_change_flags_and_move_messages(): void
+    {
+        $back = route('mail.index', ['folder' => 'INBOX']);
+
+        $this->actingAs($this->admin)->post(route('mail.bulk'), ['action' => 'read', 'folder' => 'INBOX', 'uids' => [7], 'back' => $back])
+            ->assertRedirect($back)->assertSessionHas('success');
+        $this->assertTrue($this->mailbox->messages[7]['seen']);
+
+        $this->actingAs($this->admin)->postJson(route('mail.bulk'), ['action' => 'star', 'folder' => 'INBOX', 'uids' => [7]])
+            ->assertOk()->assertJson(['ok' => true]);
+        $this->assertTrue($this->mailbox->messages[7]['flagged']);
+
+        $this->actingAs($this->admin)->post(route('mail.bulk'), ['action' => 'archive', 'folder' => 'INBOX', 'uids' => [7]]);
+        $this->actingAs($this->admin)->post(route('mail.bulk'), ['action' => 'delete', 'folder' => 'INBOX', 'uids' => [5]]);
+        $this->assertSame([[7, 'INBOX.Archive'], [5, 'INBOX.Trash']], $this->mailbox->moved);
+
+        // "back" solo vuelve a direcciones del módulo.
+        $this->actingAs($this->admin)->post(route('mail.bulk'), ['action' => 'read', 'folder' => 'INBOX', 'uids' => [1], 'back' => 'https://otro-sitio.test/x'])
+            ->assertRedirect(route('mail.index', ['folder' => 'INBOX']));
+    }
+
+    /** @test */
+    public function the_bell_counts_unread_and_refresh_clears_the_cache(): void
+    {
+        $this->actingAs($this->admin)->getJson(route('mail.unread'))->assertOk()->assertJson(['configured' => true, 'count' => 1]);
+
+        $this->mailbox->configured = false;
+        $this->actingAs($this->admin)->getJson(route('mail.unread'))->assertJson(['configured' => false]);
+        $this->mailbox->configured = true;
+
+        $this->actingAs($this->admin)->get(route('mail.refresh', ['folder' => 'INBOX']))
+            ->assertRedirect(route('mail.index', ['folder' => 'INBOX']));
+        $this->assertSame(1, $this->mailbox->refreshed);
+
+        $funcionario = $this->admin('f2@test.com');
+        $funcionario->update(['rol' => 'funcionario']);
+        $this->actingAs($funcionario)->getJson(route('mail.unread'))->assertForbidden();
+    }
+
+    /** @test Firma con logo incrustado y HTML del editor saneado. */
+    public function the_signature_is_saved_offered_in_compose_and_embedded_when_sending(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+
+        $this->actingAs($this->admin)->post(route('mail.signature.update'), [
+            'signature_html' => '<b>Pablo Rojas</b><br>Gerente<script>alert(1)</script>',
+            'logo' => UploadedFile::fake()->image('logo.png', 120, 40),
+        ])->assertRedirect(route('mail.signature'));
+
+        $this->admin->refresh();
+        $this->assertStringContainsString('<b>Pablo Rojas</b>', $this->admin->email_signature);
+        $this->assertStringNotContainsString('<script', $this->admin->email_signature);
+        \Illuminate\Support\Facades\Storage::assertExists($this->admin->email_signature_logo);
+
+        $this->actingAs($this->admin)->get(route('mail.signature.logo'))->assertOk();
+        $this->actingAs($this->admin)->get(route('mail.index'))->assertSee('Pablo Rojas');
+
+        // Se envía como lo arma el editor: texto + firma con el logo.
+        $logoUrl = route('mail.signature.logo');
+        $this->actingAs($this->admin)->post(route('mail.send'), [
+            'to' => 'cliente@vm.test',
+            'subject' => 'Con firma',
+            'body_html' => '<div>Hola <b>cliente</b></div><img src="x" onerror="alert(1)"><div class="ei-signature">-- <br><b>Pablo Rojas</b><div><img src="' . $logoUrl . '"></div></div>',
+        ])->assertSessionHasNoErrors();
+
+        $raw = $this->mailbox->appended[0];
+        $this->assertStringContainsString('Content-Type: text/html', $raw);
+        $this->assertStringContainsString('Content-Type: text/plain', $raw);
+        $this->assertStringContainsString('Content-ID:', $raw, 'El logo va incrustado');
+        $this->assertStringContainsString('image/png', $raw);
+        $this->assertStringNotContainsString($logoUrl, $raw, 'No queda el enlace interno al logo');
+        $this->assertStringNotContainsString('onerror', $raw);
+
+        // Quitar el logo.
+        $this->actingAs($this->admin)->post(route('mail.signature.update'), ['signature_html' => 'Pablo', 'remove_logo' => 1]);
+        $this->assertNull($this->admin->fresh()->email_signature_logo);
     }
 }

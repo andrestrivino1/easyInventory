@@ -97,6 +97,8 @@ class ImapMailbox implements Mailbox
         return $this->attempt(function () use ($folder, $uid) {
             $message = $this->folder($folder)->query()->getMessageByUid($uid);
             $message->setFlag('Seen');
+            Cache::forget($this->cacheKey('unread')); // la campana baja al abrirlo
+            Cache::forget($this->cacheKey('unread_by_folder'));
 
             $attachments = [];
             foreach ($message->getAttachments()->values() as $index => $attachment) {
@@ -137,6 +139,71 @@ class ImapMailbox implements Mailbox
                 'content' => (string) $attachment->getContent(),
             ];
         });
+    }
+
+    public function setFlag(string $folder, array $uids, string $flag, bool $on): void
+    {
+        $imapFlag = ['seen' => '\\Seen', 'flagged' => '\\Flagged'][$flag] ?? null;
+        if (! $imapFlag || ! $uids) {
+            return;
+        }
+
+        $this->attempt(function () use ($folder, $uids, $imapFlag, $on) {
+            $client = $this->client();
+            $client->openFolder($this->folder($folder)->path);
+            foreach (array_map('intval', $uids) as $uid) {
+                $client->getConnection()->store([$imapFlag], $uid, $uid, $on ? '+' : '-', true, IMAP::ST_UID);
+                Cache::forget($this->cacheKey("message:{$folder}:{$uid}"));
+            }
+        });
+        $this->refresh();
+    }
+
+    public function move(string $folder, array $uids, string $target): void
+    {
+        if (! $uids || $folder === $target) {
+            return;
+        }
+
+        $this->attempt(function () use ($folder, $uids, $target) {
+            $client = $this->client();
+            $client->openFolder($this->folder($folder)->path);
+            $this->folder($target); // valida que exista
+            $client->getConnection()->moveManyMessages(array_map('intval', $uids), $target, IMAP::ST_UID)->validatedData();
+        });
+        $this->refresh();
+    }
+
+    public function unreadByFolder(): array
+    {
+        return Cache::remember($this->cacheKey('unread_by_folder'), 60, fn () => $this->attempt(function () {
+            $connection = $this->client()->getConnection();
+            $counts = [];
+            foreach ($this->folders() as $folder) {
+                try {
+                    $counts[$folder['path']] = (int) ($connection->folderStatus($folder['path'], ['UNSEEN'])->validatedData()['unseen'] ?? 0);
+                } catch (Throwable $e) {
+                    $counts[$folder['path']] = 0;
+                }
+            }
+
+            return $counts;
+        }));
+    }
+
+    /** Una sola orden IMAP (STATUS); se guarda 1 minuto para no conectarse en cada página. */
+    public function unreadCount(): int
+    {
+        return (int) Cache::remember($this->cacheKey('unread'), 60, fn () => $this->attempt(
+            fn () => (int) ($this->client()->getConnection()->folderStatus('INBOX', ['UNSEEN'])->validatedData()['unseen'] ?? 0)
+        ));
+    }
+
+    public function refresh(): void
+    {
+        Cache::forget($this->cacheKey('unread'));
+        Cache::forget($this->cacheKey('unread_by_folder'));
+        Cache::forget($this->cacheKey('folders'));
     }
 
     public function appendToSent(string $raw): void
@@ -192,11 +259,12 @@ class ImapMailbox implements Mailbox
 
         return [
             'uid' => (int) $message->getUid(),
-            'subject' => trim((string) $message->getSubject()) ?: '(sin asunto)',
-            'from_name' => $from->personal ?? '',
+            'subject' => self::decodeMime((string) $message->getSubject()) ?: '(sin asunto)',
+            'from_name' => self::decodeMime((string) ($from->personal ?? '')),
             'from_email' => $from->mail ?? '',
             'date' => $date ? \Carbon\Carbon::instance($date)->setTimezone(config('app.timezone')) : null,
             'seen' => $message->getFlags()->has('seen'),
+            'flagged' => $message->getFlags()->has('flagged'),
             'has_attachments' => $message->hasAttachments(),
         ];
     }
@@ -211,14 +279,33 @@ class ImapMailbox implements Mailbox
 
         return [
             'uid' => $uid,
-            'subject' => trim((string) $header->get('subject')) ?: '(sin asunto)',
-            'from_name' => $from->personal ?? '',
+            'subject' => self::decodeMime((string) $header->get('subject')) ?: '(sin asunto)',
+            'from_name' => self::decodeMime((string) ($from->personal ?? '')),
             'from_email' => $from->mail ?? '',
             'date' => $date ? \Carbon\Carbon::instance($date)->setTimezone(config('app.timezone')) : null,
             'seen' => in_array('seen', $flags, true),
+            'flagged' => in_array('flagged', $flags, true),
             // Aproximación sin bajar el cuerpo: "multipart/mixed" suele traer adjuntos.
             'has_attachments' => str_contains($type, 'multipart/mixed'),
         ];
+    }
+
+    /**
+     * Decodifica encabezados MIME ("=?UTF-8?Q?Andr=C3=A9s?=") que el parseo rápido
+     * deja tal cual, y quita las comillas de los nombres ("Ana Pérez").
+     */
+    public static function decodeMime(string $value): string
+    {
+        if (str_contains($value, '=?')) {
+            // Palabras codificadas seguidas se unen sin el espacio intermedio (RFC 2047).
+            $value = preg_replace('/\?=\s+=\?/', '?==?', $value);
+            $decoded = function_exists('iconv_mime_decode')
+                ? @iconv_mime_decode($value, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8')
+                : false;
+            $value = $decoded !== false ? $decoded : mb_decode_mimeheader($value);
+        }
+
+        return trim(trim($value), "\"' ");
     }
 
     /** Claves de caché por buzón, para que un cambio de cuenta no mezcle datos. */
@@ -230,7 +317,7 @@ class ImapMailbox implements Mailbox
     private function addresses($attribute): array
     {
         return collect($attribute ? $attribute->all() : [])
-            ->map(fn ($a) => trim(($a->personal ? $a->personal . ' ' : '') . '<' . $a->mail . '>'))
+            ->map(fn ($a) => trim(($a->personal ? self::decodeMime($a->personal) . ' ' : '') . '<' . $a->mail . '>'))
             ->values()
             ->all();
     }
