@@ -74,6 +74,26 @@ class DoCodeConsecutiveTest extends TestCase
         $this->assertNotSame($this->doCode(1), $this->nextDoCode());
     }
 
+    /** @test Pedido 2026-11-28: el año lo da la llegada; en 2027 se reinicia en 001. */
+    public function a_new_year_starts_at_001_and_a_freed_number_can_be_used_again(): void
+    {
+        $this->import('VJP26-057', '2026-11-20');
+        $deleted = $this->import('VJP26-058', '2026-11-30');
+        $deleted->delete(); // eliminada: su número sigue reservado
+
+        $this->assertSame('VJP26-059', Import::nextDoCode('2026-12-20'));
+
+        // Liberar el número de una importación eliminada (cambiándole el código).
+        Import::onlyTrashed()->whereKey($deleted->id)->update(['do_code' => 'ANUL-VJP26-058']);
+        $this->assertSame('VJP26-058', Import::nextDoCode('2026-12-20'));
+
+        // Año nuevo según la fecha de llegada.
+        $this->assertSame('VJP27-001', Import::nextDoCode('2027-01-15'));
+        $this->import('VJP27-001', '2027-01-15');
+        $this->assertSame('VJP27-002', Import::nextDoCode('2027-02-01'));
+        $this->assertSame('VJP26-058', Import::nextDoCode('2026-12-20'), 'El 2026 sigue su propio consecutivo');
+    }
+
     /** @test */
     public function an_issued_do_is_never_reassigned(): void
     {
