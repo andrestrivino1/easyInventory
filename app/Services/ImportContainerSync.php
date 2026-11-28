@@ -167,15 +167,22 @@ class ImportContainerSync
             $boxes = (int) $row['boxes'];
             $sheetsPerBox = (int) $row['sheets_per_box'];
 
+            // Metros escritos a mano en la liquidación: se respetan mientras no cambien
+            // producto ni cantidades; si cambian, vuelven al cálculo automático.
+            $keepManual = $item->exists && $item->square_meters_manual
+                && (int) $item->product_id === (int) $row['product_id']
+                && (int) $item->boxes === $boxes && (int) $item->sheets_per_box === $sheetsPerBox;
+
             // fill() no toca fob_usd: lo administra la liquidación.
             $item->fill([
                 'product_id' => (int) $row['product_id'],
                 'boxes' => $boxes,
                 'sheets_per_box' => $sheetsPerBox,
-                'square_meters' => ImportContainerItem::squareMetersFor(
+                'square_meters' => $keepManual ? $item->square_meters : ImportContainerItem::squareMetersFor(
                     $products->get((int) $row['product_id']),
                     $boxes * $sheetsPerBox
                 ),
+                'square_meters_manual' => $keepManual,
                 // Subpartida: Liquidación 1, 2 o 3 (por defecto la 1). Las liquidaciones salen de esto (US7).
                 'liquidation_number' => max(1, min(ImportContainerItem::MAX_LIQUIDATIONS, (int) ($row['liquidation_number'] ?? 1))),
             ])->save();

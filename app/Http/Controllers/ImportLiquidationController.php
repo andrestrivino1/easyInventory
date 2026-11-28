@@ -88,11 +88,16 @@ class ImportLiquidationController extends Controller
             'containers.*.freight_usd' => $money,
             'containers.*.insurance_usd' => $money,
             'items.*.fob_usd' => $money,
+            // Cantidades corregidas desde la liquidación: se guardan en la importación.
+            'items.*.boxes' => 'nullable|integer|min:0|max:100000',
+            'items.*.sheets_per_box' => 'nullable|integer|min:0|max:100000',
+            'items.*.square_meters' => 'nullable|numeric|min:0|max:9999999',
         ];
         foreach (array_keys(ImportLiquidation::COST_FIELDS) as $field) {
             $rules[$field] = $money;
         }
         $data = $request->validate($rules);
+        $this->assertAllocationsSurvive($rows, $data['items'] ?? []);
 
         DB::transaction(function () use ($import, $number, $rows, $data) {
             // Flete y seguro son del contenedor (compartidos entre liquidaciones) y
@@ -103,8 +108,7 @@ class ImportLiquidationController extends Controller
 
                 foreach ($row['items'] as $item) {
                     if (array_key_exists($item->id, $data['items'] ?? [])) {
-                        $item->fob_usd = $data['items'][$item->id]['fob_usd'] ?? null;
-                        $item->save();
+                        $this->applyItemChanges($item, $data['items'][$item->id]);
                     }
                 }
             }
@@ -140,6 +144,56 @@ class ImportLiquidationController extends Controller
 
         return redirect()->route('import-liquidations.edit', [$import->id, $number])
             ->with('success', ImportLiquidation::titleFor($number) . ' guardada.');
+    }
+
+    /**
+     * FOB y cantidades de una referencia editadas en la liquidación. Lo que cambia
+     * aquí cambia en la importación (es el mismo registro).
+     */
+    private function applyItemChanges(\App\Models\ImportContainerItem $item, array $values): void
+    {
+        $item->fob_usd = $values['fob_usd'] ?? null;
+
+        foreach (['boxes', 'sheets_per_box'] as $field) {
+            if (array_key_exists($field, $values) && $values[$field] !== null && $values[$field] !== '') {
+                $item->{$field} = (int) $values[$field];
+            }
+        }
+
+        // Metros: escritos = quedan fijos; vacío = se calculan con las medidas del producto.
+        if (array_key_exists('square_meters', $values)) {
+            $manual = $values['square_meters'] !== null && $values['square_meters'] !== '';
+            $item->square_meters_manual = $manual;
+            $item->square_meters = $manual
+                ? round((float) $values['square_meters'], 2)
+                : \App\Models\ImportContainerItem::squareMetersFor($item->product, $item->boxes * $item->sheets_per_box);
+        } elseif (! $item->square_meters_manual && $item->isDirty(['boxes', 'sheets_per_box'])) {
+            $item->square_meters = \App\Models\ImportContainerItem::squareMetersFor($item->product, $item->boxes * $item->sheets_per_box);
+        }
+
+        $item->save();
+    }
+
+    /** Una referencia con cajas en bodegas de clientes no baja de lo asignado ni cambia láminas por caja. */
+    private function assertAllocationsSurvive($rows, array $items): void
+    {
+        foreach ($rows as $row) {
+            foreach ($row['items'] as $item) {
+                $values = $items[$item->id] ?? null;
+                $allocated = $values ? $item->load('allocations.stockContainer')->allocatedBoxes() : 0;
+                if (! $allocated) {
+                    continue;
+                }
+                $boxes = isset($values['boxes']) && $values['boxes'] !== '' ? (int) $values['boxes'] : $item->boxes;
+                $perBox = isset($values['sheets_per_box']) && $values['sheets_per_box'] !== '' ? (int) $values['sheets_per_box'] : $item->sheets_per_box;
+                if ($boxes < $allocated || $perBox !== $item->sheets_per_box) {
+                    $name = $item->product->nombre ?? 'la referencia';
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'items' => "{$name}: ya tiene {$allocated} cajas asignadas a clientes; no puede bajar de esa cantidad ni cambiar las láminas por caja.",
+                    ]);
+                }
+            }
+        }
     }
 
     /** Botón "Actualizar desde la importación": respaldo manual de la sincronización. */

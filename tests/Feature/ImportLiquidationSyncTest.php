@@ -102,6 +102,72 @@ class ImportLiquidationSyncTest extends TestCase
         $this->assertSame(4000.0, ImportLiquidation::where('import_id', $import->id)->first()->trm, 'Los costos no se pierden');
     }
 
+    /** @test Cantidades corregidas en la liquidación se guardan en la importación. */
+    public function quantities_edited_in_the_liquidation_update_the_import(): void
+    {
+        $product = $this->globalProduct('A', 'Espejo'); // 1 × 1 cm
+        $import = $this->createImport([['product_id' => $product->id, 'boxes' => 2, 'sheets_per_box' => 60]]);
+        $item = $import->containers->first()->items->first();
+        $product->update(['alto' => 183, 'ancho' => 244]);
+
+        $this->actingAs($this->admin)->get(route('import-liquidations.edit', [$import->id, 1]))->assertOk()
+            ->assertSee('name="items[' . $item->id . '][boxes]"', false)->assertSee('name="items[' . $item->id . '][square_meters]"', false);
+
+        // Cajas y láminas por caja: se recalculan láminas y metros automáticos.
+        $this->actingAs($this->admin)->put(route('import-liquidations.update', [$import->id, 1]), [
+            'incoterm' => 'FOB', 'trm' => 4000,
+            'items' => [$item->id => ['fob_usd' => 1000, 'boxes' => 3, 'sheets_per_box' => 50, 'square_meters' => '']],
+        ])->assertSessionHasNoErrors();
+        $item->refresh();
+        $this->assertSame([3, 50, 150], [$item->boxes, $item->sheets_per_box, $item->total_sheets], 'La importación quedó corregida');
+        $this->assertSame(669.78, $item->square_meters);
+        $this->assertFalse($item->square_meters_manual);
+        $this->assertSame(150, ImportLiquidation::first()->calculated_snapshot['result']['totals']['sheets'], 'La liquidación usó las cantidades nuevas');
+
+        // Metros escritos a mano: quedan fijos aunque cambie el producto.
+        $this->actingAs($this->admin)->put(route('import-liquidations.update', [$import->id, 1]), [
+            'incoterm' => 'FOB', 'trm' => 4000,
+            'items' => [$item->id => ['fob_usd' => 1000, 'boxes' => 3, 'sheets_per_box' => 50, 'square_meters' => '700.5']],
+        ])->assertSessionHasNoErrors();
+        $product->update(['alto' => 200, 'ancho' => 300]);
+        ImportContainerItem::refreshSquareMetersForProduct($product->fresh());
+        $this->assertSame(700.5, $item->fresh()->load('product')->currentSquareMeters());
+
+        // Y se ve en la importación.
+        $this->actingAs($this->admin)->get(route('imports.edit', $import->id))->assertOk()->assertSee('value="3"', false)->assertSee('value="50"', false);
+
+        // Vaciar los metros vuelve al cálculo automático.
+        $this->actingAs($this->admin)->put(route('import-liquidations.update', [$import->id, 1]), [
+            'incoterm' => 'FOB', 'trm' => 4000,
+            'items' => [$item->id => ['boxes' => 3, 'sheets_per_box' => 50, 'square_meters' => '']],
+        ]);
+        $this->assertSame(900.0, $item->fresh()->square_meters);
+    }
+
+    /** @test Con cajas asignadas a clientes no se puede bajar de lo asignado desde la liquidación. */
+    public function allocated_boxes_cannot_be_reduced_from_the_liquidation(): void
+    {
+        $product = $this->globalProduct('A', 'Espejo');
+        $import = $this->createImport([['product_id' => $product->id, 'boxes' => 6, 'sheets_per_box' => 60]]);
+        $container = $import->containers->first();
+        $item = $container->items->first();
+        $client = $this->containerWarehouse('VIDRIO MASTER OPERACIONES JC');
+        $this->actingAs($this->admin)->post(route('containers.import-allocation.update', $container), [
+            'items' => [$item->id], 'allocations' => [$item->id => [['warehouse_id' => $client->id, 'boxes' => 4]]],
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin)->put(route('import-liquidations.update', [$import->id, 1]), [
+            'incoterm' => 'FOB', 'items' => [$item->id => ['boxes' => 3, 'sheets_per_box' => 60]],
+        ])->assertSessionHasErrors('items');
+        $this->assertSame(6, $item->fresh()->boxes);
+
+        // Subir sí se puede.
+        $this->actingAs($this->admin)->put(route('import-liquidations.update', [$import->id, 1]), [
+            'incoterm' => 'FOB', 'items' => [$item->id => ['boxes' => 8, 'sheets_per_box' => 60]],
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(8, $item->fresh()->boxes);
+    }
+
     /** @test Soportes de pago: la asistente contable sube, el admin los ve y salen en el PDF. */
     public function payment_supports_are_uploaded_listed_and_merged_into_the_pdf(): void
     {

@@ -13,6 +13,7 @@ class ImportContainerItem extends Model
         'boxes',
         'sheets_per_box',
         'square_meters',
+        'square_meters_manual',
         'fob_usd',
         'liquidation_number',
     ];
@@ -25,6 +26,7 @@ class ImportContainerItem extends Model
         'boxes' => 'integer',
         'sheets_per_box' => 'integer',
         'square_meters' => 'float',
+        'square_meters_manual' => 'boolean',
         'fob_usd' => 'float',
     ];
 
@@ -65,6 +67,10 @@ class ImportContainerItem extends Model
      */
     public function currentSquareMeters(): ?float
     {
+        if ($this->square_meters_manual) {
+            return $this->square_meters; // escritos a mano en la liquidación
+        }
+
         return self::squareMetersFor($this->product, $this->total_sheets) ?? $this->square_meters;
     }
 
@@ -72,7 +78,7 @@ class ImportContainerItem extends Model
     public static function refreshSquareMetersForProduct(Product $product): int
     {
         $updated = 0;
-        foreach (static::where('product_id', $product->id)->get() as $item) {
+        foreach (static::where('product_id', $product->id)->where('square_meters_manual', false)->get() as $item) {
             $meters = self::squareMetersFor($product, $item->total_sheets);
             if ($meters !== null && (float) $item->square_meters !== $meters) {
                 $item->update(['square_meters' => $meters]);

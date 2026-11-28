@@ -70,14 +70,25 @@
         <div style="overflow-x:auto;">
             <table>
                 <thead>
-                    <tr><th>MATERIAL</th><th>LÁMINAS</th><th>METROS</th><th>FOB (USD)</th><th>TOTAL</th><th>VALOR FINAL LÁMINA</th><th>CONTENEDOR</th></tr>
+                    <tr><th>MATERIAL</th><th title="Se guarda también en la importación">CAJAS</th><th title="Se guarda también en la importación">LÁM./CAJA</th><th>LÁMINAS</th><th title="Vacío = alto × ancho del producto × láminas">METROS</th><th>FOB (USD)</th><th>TOTAL</th><th>VALOR FINAL LÁMINA</th><th>CONTENEDOR</th></tr>
                 </thead>
                 <tbody>
                     @foreach($items as ['item' => $item, 'container' => $container])
-                        <tr class="liq-item" data-id="{{ $item->id }}" data-container="{{ $container->id }}" data-boxes="{{ $item->boxes }}" data-sheets="{{ $item->total_sheets }}">
-                            <td>{{ $item->product->nombre ?? '-' }} <small class="text-muted">{{ $item->product->medidas ?? '' }} · {{ $item->boxes }} cajas</small></td>
-                            <td class="num">{{ $item->total_sheets }}</td>
-                            <td class="num">{{ $item->currentSquareMeters() === null ? '—' : number_format($item->currentSquareMeters(), 2, ',', '.') }}</td>
+                        @php
+                            $p = $item->product;
+                            // m² de una lámina según el producto (para el cálculo automático en vivo).
+                            $sheetArea = $p && $p->alto > 0 && $p->ancho > 0 ? ($p->alto / 100) * ($p->ancho / 100) : '';
+                            $autoMeters = \App\Models\ImportContainerItem::squareMetersFor($p, $item->total_sheets);
+                        @endphp
+                        <tr class="liq-item" data-id="{{ $item->id }}" data-container="{{ $container->id }}" data-boxes="{{ $item->boxes }}" data-sheets="{{ $item->total_sheets }}" data-area="{{ $sheetArea }}" data-manual-meters="{{ $item->square_meters_manual ? $item->square_meters : '' }}">
+                            <td>{{ $item->product->nombre ?? '-' }} <small class="text-muted">{{ $item->product->medidas ?? '' }}</small></td>
+                            <td style="width:82px;"><input type="number" min="0" step="1" class="liq-boxes" name="items[{{ $item->id }}][boxes]" value="{{ old('items.'.$item->id.'.boxes', $item->boxes) }}" {{ $disabled }}></td>
+                            <td style="width:82px;"><input type="number" min="0" step="1" class="liq-spb" name="items[{{ $item->id }}][sheets_per_box]" value="{{ old('items.'.$item->id.'.sheets_per_box', $item->sheets_per_box) }}" {{ $disabled }}></td>
+                            <td class="num" data-out="sheets">{{ $item->total_sheets }}</td>
+                            <td style="width:110px;"><input type="number" min="0" step="0.01" class="liq-m2" name="items[{{ $item->id }}][square_meters]"
+                                value="{{ old('items.'.$item->id.'.square_meters', $item->square_meters_manual ? $item->square_meters : '') }}"
+                                placeholder="{{ $autoMeters === null ? 'Sin medidas' : number_format($autoMeters, 2, ',', '.') }}"
+                                title="Vacío = calculado con las medidas del producto. Escrito = queda fijo para esta referencia." {{ $disabled }}></td>
                             <td><input type="number" step="0.01" min="0" class="liq-fob" name="items[{{ $item->id }}][fob_usd]" value="{{ old('items.'.$item->id.'.fob_usd', $item->fob_usd) }}" {{ $disabled }}></td>
                             <td class="num" data-out="total">{{ $cop($results[$item->id]['total']) }}</td>
                             <td class="num final" data-out="final">{{ $cop($results[$item->id]['final_per_sheet']) }}</td>
@@ -88,8 +99,9 @@
                 <tfoot>
                     <tr>
                         <th>TOTAL</th>
-                        <th class="num">{{ $result['totals']['sheets'] }}</th>
-                        <th class="num">{{ number_format($items->sum(fn ($row) => $row['item']->currentSquareMeters()), 2, ',', '.') }}</th>
+                        <th></th><th></th>
+                        <th class="num" id="liq-total-sheets">{{ $result['totals']['sheets'] }}</th>
+                        <th class="num" id="liq-total-m2">{{ number_format($items->sum(fn ($row) => $row['item']->currentSquareMeters()), 2, ',', '.') }}</th>
                         <th class="num" id="liq-total-fob">{{ $usd($result['totals']['fob']) }}</th>
                         <th class="num" id="liq-total">{{ $cop($result['totals']['total']) }}</th>
                         <th></th><th></th>
@@ -123,7 +135,7 @@
                     <thead><tr><th>CONTENEDOR</th><th>TIPO</th><th class="liq-freight">FLETE (USD)</th><th class="liq-insurance">SEGURO (USD)</th></tr></thead>
                     @foreach($rows as $row)
                         @php $container = $row['container']; $own = $row['items']->sum('boxes'); @endphp
-                        <tr class="liq-container" data-id="{{ $container->id }}" data-fraction="{{ (float) ($container->fraction ?: 1) }}" data-total-boxes="{{ $container->total_boxes }}">
+                        <tr class="liq-container" data-id="{{ $container->id }}" data-fraction="{{ (float) ($container->fraction ?: 1) }}" data-total-boxes="{{ $container->total_boxes }}" data-other-boxes="{{ $container->total_boxes - $own }}">
                             <td>{{ $container->label }}
                                 <small class="text-muted">
                                     {{ $own < $container->total_boxes ? $own . ' de ' . $container->total_boxes : $container->total_boxes }} cajas
@@ -230,6 +242,29 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const containers = Array.from(form.querySelectorAll('.liq-container'));
         const items = Array.from(form.querySelectorAll('.liq-item'));
+
+        // Cajas y láminas por caja editables: se recalculan láminas y metros de cada referencia.
+        let totalSheets = 0, totalMeters = 0;
+        items.forEach(function (row) {
+            const boxesInput = row.querySelector('.liq-boxes');
+            const perBoxInput = row.querySelector('.liq-spb');
+            if (boxesInput && perBoxInput) {
+                const b = parseInt(boxesInput.value, 10) || 0;
+                const s = b * (parseInt(perBoxInput.value, 10) || 0);
+                row.dataset.boxes = b;
+                row.dataset.sheets = s;
+                row.querySelector('[data-out=sheets]').textContent = s;
+            }
+            const sheets = Number(row.dataset.sheets);
+            const m2Input = row.querySelector('.liq-m2');
+            const auto = row.dataset.area ? Number(row.dataset.area) * sheets : null;
+            if (m2Input && auto !== null) m2Input.placeholder = money(auto, 2);
+            const typed = m2Input && m2Input.value !== '' ? parseFloat(m2Input.value) : null;
+            totalSheets += sheets;
+            totalMeters += typed !== null ? typed : (auto || 0);
+        });
+        set('liq-total-sheets', totalSheets);
+        set('liq-total-m2', money(totalMeters, 2));
         const ownOf = c => items.filter(i => i.dataset.container === c.dataset.id);
         const boxesOf = rows => rows.reduce((sum, i) => sum + Number(i.dataset.boxes), 0);
 
@@ -237,7 +272,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // entre liquidaciones cuenta la parte de sus cajas que va en esta.
         const shares = containers.map(function (c) {
             const own = boxesOf(ownOf(c));
-            const all = Number(c.dataset.totalBoxes);
+            const all = Number(c.dataset.otherBoxes) + own;
             const fraction = Number(c.dataset.fraction) || 1;
             return all > 0 ? fraction * Math.min(1, own / all) : fraction;
         });
@@ -249,7 +284,7 @@ document.addEventListener('DOMContentLoaded', function () {
         containers.forEach(function (container, index) {
             const own = ownOf(container);
             const boxes = boxesOf(own);
-            const allBoxes = Math.max(boxes, Number(container.dataset.totalBoxes));
+            const allBoxes = Number(container.dataset.otherBoxes) + boxes;
             const perBox = boxes > 0 ? perContainer * shares[index] / boxes : null;
             const freight = usesFreight ? num(container.querySelector('.liq-freight-input')) : 0;
             const insurance = usesInsurance ? num(container.querySelector('.liq-insurance-input')) : 0;

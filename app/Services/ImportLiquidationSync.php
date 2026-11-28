@@ -39,7 +39,7 @@ class ImportLiquidationSync
         }
 
         $meters = 0;
-        foreach ($import->containers->flatMap->items as $item) {
+        foreach ($import->containers->flatMap->items->reject->square_meters_manual as $item) {
             $current = ImportContainerItem::squareMetersFor($item->product, $item->total_sheets);
             if ($current !== null && (float) $item->square_meters !== $current) {
                 $item->update(['square_meters' => $current]);
