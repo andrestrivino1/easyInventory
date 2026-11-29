@@ -36,11 +36,12 @@
                         @php
                             $isBuenaventura = in_array($salida->warehouse_id, $bodegasBuenaventuraIds);
                             $lines = $salida->products->map(function ($prod) use ($isBuenaventura) {
-                                $inBoxes = $isBuenaventura && $prod->tipo_medida === 'caja' && $prod->unidades_por_caja > 0;
+                                $perBox = $isBuenaventura && $prod->tipo_medida === 'caja' ? $prod->sheetsPerBoxFor($prod->pivot->container_id) : 0;
+                                $inBoxes = $perBox > 0;
                                 return [
                                     'name' => $prod->nombre,
                                     'qty' => $inBoxes
-                                        ? floor($prod->pivot->quantity / $prod->unidades_por_caja) . ' cajas'
+                                        ? round($prod->pivot->quantity / $perBox, 2) . ' cajas de ' . (float) $perBox . ' láminas'
                                         : $prod->pivot->quantity . ' láminas',
                                 ];
                             });

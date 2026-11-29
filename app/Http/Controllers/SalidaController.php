@@ -298,12 +298,15 @@ class SalidaController extends Controller
                 $bodegasBuenaventuraIds = Warehouse::getBodegasBuenaventuraIds();
                 $isBuenaventura = in_array($data['warehouse_id'], $bodegasBuenaventuraIds);
 
+                // Láminas por caja del contenedor elegido (36, 41, …); si no hay, la del producto.
+                $perBox = $product->sheetsPerBoxFor($containerId);
+
                 // Convertir cantidad según el tipo de bodega
                 $quantity = $productData['quantity'];
                 if ($isBuenaventura) {
                     // Para Buenaventura: la cantidad viene en cajas, convertir a láminas
-                    if ($product->tipo_medida === 'caja' && $product->unidades_por_caja > 0) {
-                        $quantity = round($quantity * $product->unidades_por_caja, 2);
+                    if ($product->tipo_medida === 'caja' && $perBox > 0) {
+                        $quantity = round($quantity * $perBox, 2);
                     }
                 }
                 // Para otras bodegas: la cantidad ya viene en láminas (unidades)
@@ -313,13 +316,13 @@ class SalidaController extends Controller
                     DB::rollBack();
                     // Mostrar stock disponible según el tipo de bodega
                     $laminasDisponibles = $stock;
-                    if ($isBuenaventura && $product->tipo_medida === 'caja' && $product->unidades_por_caja > 0) {
-                        $cajasDisponibles = floor($stock / $product->unidades_por_caja);
+                    if ($isBuenaventura && $product->tipo_medida === 'caja' && $perBox > 0) {
+                        $cajasDisponibles = floor($stock / $perBox);
                         $cajasSolicitadas = $productData['quantity'];
                         return back()->with('error', "Producto #" . ($index + 1) . " ({$product->nombre}): Stock insuficiente. Disponible: {$cajasDisponibles} cajas ({$laminasDisponibles} láminas). Solicitado: {$cajasSolicitadas} cajas.")->withInput();
                     } else {
-                        if ($product->tipo_medida === 'caja' && $product->unidades_por_caja > 0) {
-                            $cajasDisponibles = floor($stock / $product->unidades_por_caja);
+                        if ($product->tipo_medida === 'caja' && $perBox > 0) {
+                            $cajasDisponibles = floor($stock / $perBox);
                             return back()->with('error', "Producto #" . ($index + 1) . " ({$product->nombre}): Stock insuficiente. Disponible: {$laminasDisponibles} láminas ({$cajasDisponibles} cajas). Solicitado: {$quantity} láminas.")->withInput();
                         } else {
                             return back()->with('error', "Producto #" . ($index + 1) . " ({$product->nombre}): Stock insuficiente. Disponible: {$laminasDisponibles} láminas. Solicitado: {$quantity} láminas.")->withInput();
@@ -759,11 +762,14 @@ class SalidaController extends Controller
                     }
                 }
 
+                // Láminas por caja del contenedor elegido (36, 41, …); si no hay, la del producto.
+                $perBox = $product->sheetsPerBoxFor($containerId);
+
                 // Convertir cantidad según el tipo de bodega
                 $quantity = $productData['quantity'];
                 if ($isBuenaventura) {
-                    if ($product->tipo_medida === 'caja' && $product->unidades_por_caja > 0) {
-                        $quantity = round($quantity * $product->unidades_por_caja, 2);
+                    if ($product->tipo_medida === 'caja' && $perBox > 0) {
+                        $quantity = round($quantity * $perBox, 2);
                     }
                 }
 
@@ -771,13 +777,13 @@ class SalidaController extends Controller
                 if (round($stock, 2) < round($quantity, 2)) {
                     DB::rollBack();
                     $laminasDisponibles = $stock;
-                    if ($isBuenaventura && $product->tipo_medida === 'caja' && $product->unidades_por_caja > 0) {
-                        $cajasDisponibles = floor($stock / $product->unidades_por_caja);
+                    if ($isBuenaventura && $product->tipo_medida === 'caja' && $perBox > 0) {
+                        $cajasDisponibles = floor($stock / $perBox);
                         $cajasSolicitadas = $productData['quantity'];
                         return back()->with('error', "Producto #" . ($index + 1) . " ({$product->nombre}): Stock insuficiente. Disponible: {$cajasDisponibles} cajas ({$laminasDisponibles} láminas). Solicitado: {$cajasSolicitadas} cajas.")->withInput();
                     } else {
-                        if ($product->tipo_medida === 'caja' && $product->unidades_por_caja > 0) {
-                            $cajasDisponibles = floor($stock / $product->unidades_por_caja);
+                        if ($product->tipo_medida === 'caja' && $perBox > 0) {
+                            $cajasDisponibles = floor($stock / $perBox);
                             return back()->with('error', "Producto #" . ($index + 1) . " ({$product->nombre}): Stock insuficiente. Disponible: {$laminasDisponibles} láminas ({$cajasDisponibles} cajas). Solicitado: {$quantity} láminas.")->withInput();
                         } else {
                             return back()->with('error', "Producto #" . ($index + 1) . " ({$product->nombre}): Stock insuficiente. Disponible: {$laminasDisponibles} láminas. Solicitado: {$quantity} láminas.")->withInput();
@@ -1123,6 +1129,7 @@ class SalidaController extends Controller
                             'id' => $cpRow->container_id,
                             'reference' => $cpRow->reference,
                             'stock' => $containerStock,
+                            'sheets_per_box' => (float) $cpRow->sheets_per_box,
                         ];
                     }
                 } else {
@@ -1134,13 +1141,14 @@ class SalidaController extends Controller
                         ->where('transfer_orders.warehouse_to_id', $warehouseId)
                         ->where('transfer_order_products.product_id', $product->id)
                         ->whereNotNull('transfer_order_products.container_id')
-                        ->select('transfer_order_products.container_id', 'containers.reference')
-                        ->distinct()
+                        ->select('transfer_order_products.container_id', 'containers.reference', DB::raw('MAX(transfer_order_products.sheets_per_box) as sheets_per_box'))
+                        ->groupBy('transfer_order_products.container_id', 'containers.reference')
                         ->get();
                     foreach ($transfers as $t) {
                         $containers[] = [
                             'id' => $t->container_id,
                             'reference' => $t->reference,
+                            'sheets_per_box' => $t->sheets_per_box !== null ? (float) $t->sheets_per_box : null,
                         ];
                     }
                 }

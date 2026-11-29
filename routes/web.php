@@ -85,6 +85,26 @@ Route::middleware(['auth'])->prefix('soportes-pago')->name('payment-supports.')-
     Route::delete('archivo/{attachment}', [$supports, 'destroy'])->name('destroy');
 });
 
+// REMISIONES: consecutivo VDS-n y clientes con RUT (pedido de Pablo, 29-nov; solo admin)
+Route::middleware(['auth'])->prefix('remisiones')->group(function () {
+    $customers = \App\Http\Controllers\RemissionCustomerController::class;
+    Route::get('clientes', [$customers, 'index'])->name('remission-customers.index');
+    Route::get('clientes/nuevo', [$customers, 'create'])->name('remission-customers.create');
+    Route::post('clientes', [$customers, 'store'])->name('remission-customers.store');
+    Route::get('clientes/{customer}/editar', [$customers, 'edit'])->name('remission-customers.edit');
+    Route::put('clientes/{customer}', [$customers, 'update'])->name('remission-customers.update');
+    Route::delete('clientes/{customer}', [$customers, 'destroy'])->name('remission-customers.destroy');
+    Route::get('clientes/{customer}/rut', [$customers, 'rut'])->name('remission-customers.rut');
+
+    $remissions = \App\Http\Controllers\RemissionController::class;
+    Route::get('/', [$remissions, 'index'])->name('remissions.index');
+    Route::get('nueva', [$remissions, 'create'])->name('remissions.create');
+    Route::post('/', [$remissions, 'store'])->name('remissions.store');
+    Route::get('{remission}', [$remissions, 'show'])->name('remissions.show');
+    Route::get('{remission}/descargar', [$remissions, 'download'])->name('remissions.download');
+    Route::post('{remission}/anular', [$remissions, 'annul'])->name('remissions.annul');
+});
+
 // CORREO → BUZONES: registro y asignación de buzones (spec 011; solo admin)
 Route::middleware(['auth'])->prefix('correo/buzones')->name('mailboxes.')->group(function () {
     $boxes = \App\Http\Controllers\MailboxAdminController::class;

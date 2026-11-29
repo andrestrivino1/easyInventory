@@ -92,4 +92,28 @@ class Product extends Model
         }
         return null;
     }
+    /**
+     * Láminas por caja de este producto en un contenedor: cada contenedor puede
+     * traer cajas de 36, 41… láminas. Sin contenedor (o sin dato), la del producto.
+     */
+    public function sheetsPerBoxFor(?int $containerId): float
+    {
+        if ($containerId) {
+            $perBox = \DB::table('container_product')->where('container_id', $containerId)
+                ->where('product_id', $this->id)->value('sheets_per_box');
+            if (! $perBox) {
+                $perBox = \DB::table('transfer_order_products')->where('container_id', $containerId)
+                    ->where('product_id', $this->id)->whereNotNull('sheets_per_box')->value('sheets_per_box');
+            }
+            if (! $perBox) {
+                $perBox = \DB::table('archived_container_product')->where('container_id', $containerId)
+                    ->where('product_id', $this->id)->value('sheets_per_box');
+            }
+            if ($perBox > 0) {
+                return (float) $perBox;
+            }
+        }
+
+        return (float) ($this->unidades_por_caja ?: 0);
+    }
 }

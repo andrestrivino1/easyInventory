@@ -412,9 +412,10 @@
                     // del producto en la bodega, sin importar de cual contenedor salga.
 
                     // Lógica original: Determinar si mostrar como cajas o láminas
-                    if ($isBuenaventura && $prod->tipo_medida === 'caja' && $prod->unidades_por_caja > 0) {
-                        $cantidadMostrar = floor($laminas / $prod->unidades_por_caja);
-                        $unidadMostrar = 'cajas';
+                    $perBox = $isBuenaventura && $prod->tipo_medida === 'caja' ? $prod->sheetsPerBoxFor($prod->pivot->container_id) : 0;
+                    if ($perBox > 0) {
+                        $cantidadMostrar = round($laminas / $perBox, 2);
+                        $unidadMostrar = 'cajas de ' . (float) $perBox . ' láminas';
                     } else {
                         $cantidadMostrar = $laminas;
                         $unidadMostrar = 'láminas';

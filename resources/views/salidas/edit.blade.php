@@ -352,10 +352,13 @@
             ];
         })->values()->toJson();
 
-        $existingProductsJson = $salida->products->map(function($p) {
+        $salidaEnCajas = in_array($salida->warehouse_id, \App\Models\Warehouse::getBodegasBuenaventuraIds());
+        $existingProductsJson = $salida->products->map(function($p) use ($salidaEnCajas) {
+            // En Buenaventura el campo va en cajas: láminas guardadas ÷ láminas por caja del contenedor.
+            $perBox = $salidaEnCajas && $p->tipo_medida === 'caja' ? $p->sheetsPerBoxFor($p->pivot->container_id) : 0;
             return [
                 'product_id'   => $p->id,
-                'quantity_raw' => $p->pivot->quantity,
+                'quantity_raw' => $perBox > 0 ? round($p->pivot->quantity / $perBox, 2) : $p->pivot->quantity,
                 'container_id' => $p->pivot->container_id,
             ];
         })->values()->toJson();
@@ -537,7 +540,7 @@
                         <div class="stock-info" id="stock-info-${productIndex}"></div>
                     </div>
                     <div class="full-width" id="container-block-${productIndex}" style="display:none;">
-                        <label for="products[${productIndex}][container_id]">Contenedor (opcional)</label>
+                        <label for="products[${productIndex}][container_id]">Contenedor · láminas por caja</label>
                         <select name="products[${productIndex}][container_id]" id="container-select-${productIndex}"
                             onchange="updateProductInfo(${productIndex})">
                             <option value="">Seleccione un contenedor</option>
@@ -642,7 +645,7 @@
             } else if (containers.length === 1) {
                 const opt = document.createElement('option');
                 opt.value = containers[0].id;
-                opt.textContent = containers[0].reference;
+                opt.textContent = containerLabel(containers[0]);
                 opt.selected = true;
                 containerSelect.appendChild(opt);
                 containerBlock.style.display = 'block';
@@ -653,7 +656,7 @@
                 containers.forEach(c => {
                     const opt = document.createElement('option');
                     opt.value = c.id;
-                    opt.textContent = c.reference;
+                    opt.textContent = containerLabel(c);
                     if (preContId && c.id == preContId) opt.selected = true;
                     containerSelect.appendChild(opt);
                 });
@@ -669,6 +672,15 @@
         // =====================================================================
         // Info de stock del producto seleccionado
         // =====================================================================
+        // Etiqueta del contenedor con sus láminas por caja (un producto puede venir en cajas de 36, 41…).
+        function containerLabel(c) {
+            const spb = parseFloat(c.sheets_per_box) || 0;
+            let text = c.reference || 'Contenedor';
+            if (spb > 0) text += ` · cajas de ${spb.toLocaleString('es-CO')} láminas`;
+            if (spb > 0 && c.stock !== undefined && c.stock !== null) text += ` · ${Math.floor(c.stock / spb + 1e-9)} cajas disponibles`;
+            return text;
+        }
+
         function updateProductInfo(index) {
             const productSelect    = document.getElementById(`product-select-${index}`);
             const quantityInput    = document.getElementById(`quantity-${index}`);
@@ -693,7 +705,12 @@
                 }
 
                 const tipo     = selectedOption.getAttribute('data-tipo');
-                const unidades = parseFloat(selectedOption.getAttribute('data-unidades')) || 1;
+                let unidades = parseFloat(selectedOption.getAttribute('data-unidades')) || 1;
+                if (containerSelect && containerSelect.value) {
+                    const pd = availableProducts.find(p => p.id === parseInt(selectedOption.value));
+                    const sc = pd && pd.containers ? pd.containers.find(c => c.id === parseInt(containerSelect.value)) : null;
+                    if (sc && parseFloat(sc.sheets_per_box) > 0) unidades = parseFloat(sc.sheets_per_box);
+                }
                 const quantity = parseInt(quantityInput.value) || 0;
 
                 if (isBuenaventuraLocal) {

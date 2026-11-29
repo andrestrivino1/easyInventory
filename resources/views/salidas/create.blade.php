@@ -587,7 +587,7 @@
                                 <div class="stock-info" id="stock-info-${productIndex}"></div>
                             </div>
                             <div class="full-width" id="container-block-${productIndex}" style="display:none;">
-                                <label for="products[${productIndex}][container_id]">Contenedor (opcional)</label>
+                                <label for="products[${productIndex}][container_id]">Contenedor · láminas por caja</label>
                                 <select name="products[${productIndex}][container_id]" id="container-select-${productIndex}" onchange="updateProductInfo(${productIndex})">
                                     <option value="">Seleccione un contenedor</option>
                                 </select>
@@ -668,7 +668,7 @@
                 // Solo un contenedor: auto-seleccionar y mostrar como info
                 const opt = document.createElement('option');
                 opt.value = containers[0].id;
-                opt.textContent = containers[0].reference;
+                opt.textContent = containerLabel(containers[0]);
                 opt.selected = true;
                 containerSelect.appendChild(opt);
                 containerBlock.style.display = 'block';
@@ -680,7 +680,7 @@
                 containers.forEach(c => {
                     const opt = document.createElement('option');
                     opt.value = c.id;
-                    opt.textContent = c.reference;
+                    opt.textContent = containerLabel(c);
                     opt.setAttribute('data-container-id', c.id);
                     containerSelect.appendChild(opt);
                 });
@@ -691,6 +691,15 @@
             }
 
             updateProductInfo(index);
+        }
+
+        // Etiqueta del contenedor con sus láminas por caja (un producto puede venir en cajas de 36, 41…).
+        function containerLabel(c) {
+            const spb = parseFloat(c.sheets_per_box) || 0;
+            let text = c.reference || 'Contenedor';
+            if (spb > 0) text += ` · cajas de ${spb.toLocaleString('es-CO')} láminas`;
+            if (spb > 0 && c.stock !== undefined && c.stock !== null) text += ` · ${Math.floor(c.stock / spb + 1e-9)} cajas disponibles`;
+            return text;
         }
 
         function updateProductInfo(index) {
@@ -722,7 +731,12 @@
                 }
 
                 const tipo = selectedOption.getAttribute('data-tipo');
-                const unidades = parseFloat(selectedOption.getAttribute('data-unidades')) || 1;
+                let unidades = parseFloat(selectedOption.getAttribute('data-unidades')) || 1;
+                if (containerSelect && containerSelect.value) {
+                    const pd = availableProducts.find(p => p.id === parseInt(selectedOption.value));
+                    const sc = pd && pd.containers ? pd.containers.find(c => c.id === parseInt(containerSelect.value)) : null;
+                    if (sc && parseFloat(sc.sheets_per_box) > 0) unidades = parseFloat(sc.sheets_per_box);
+                }
                 const quantity = parseInt(quantityInput.value) || 0;
 
                 if (isBuenaventura) {

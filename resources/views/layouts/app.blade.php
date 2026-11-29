@@ -93,6 +93,7 @@
                 <li><a class="nav-link {{ request()->routeIs('import-liquidations.*') ? 'active' : '' }}" href="{{ route('import-liquidations.index') }}"><i class="bi bi-calculator"></i> Liquidación importación</a></li>
                 @if($user->rol === 'admin')
                     <li><a class="nav-link {{ request()->routeIs('payment-supports.*') ? 'active' : '' }}" href="{{ route('payment-supports.index') }}"><i class="bi bi-paperclip"></i> Soportes de pago</a></li>
+                    <li><a class="nav-link {{ request()->routeIs('remissions.*', 'remission-customers.*') ? 'active' : '' }}" href="{{ route('remissions.index') }}"><i class="bi bi-receipt"></i> Remisiones</a></li>
                 @endif
             @endif
             @if($user && ($user->rol === 'admin' || \App\Models\Mailbox::query()->visibleTo($user)->exists()))
@@ -156,7 +157,7 @@
                 </div>
             </div>
             <span class="user">
-                {{ Auth::user()->name ?? __('common.usuario') }} <i class="bi bi-person-circle"></i>
+                <span title="{{ optional(Auth::user())->email }}">{{ optional(Auth::user())->nombre_completo ?: (optional(Auth::user())->name ?? __('common.usuario')) }}</span> <i class="bi bi-person-circle"></i>
                 <form method="POST" action="{{ route('logout') }}" style="display:inline">
                     @csrf
                     <button type="submit" title="{{ __('common.cerrar_sesion') }}"
