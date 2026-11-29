@@ -48,40 +48,43 @@ class ImapMailbox implements Mailbox
      */
     public function messages(string $folder, int $page, ?string $search = null): LengthAwarePaginator
     {
-        return $this->attempt(function () use ($folder, $page, $search) {
-            $box = $this->folder($folder);
-            $query = $box->messages();
-            $uids = ($search ? $query->whereText($search) : $query->whereAll())->search()
-                ->map(fn ($uid) => (int) $uid)->sortDesc()->values();
+        $perPage = (int) $this->config['per_page'];
+        $page = max(1, $page);
 
-            $perPage = (int) $this->config['per_page'];
-            $page = max(1, $page);
-            $items = $this->summaries($box, $uids->forPage($page, $perPage)->values()->all());
+        // La página se guarda 1 minuto: volver a la bandeja tras leer un correo es inmediato.
+        // Abrir, marcar, mover, enviar o "Actualizar" cambian la versión y la lista se vuelve a pedir.
+        $key = $this->cacheKey('list:' . $this->listVersion() . ':' . md5($folder . '|' . $page . '|' . $search));
+        [$items, $total] = Cache::remember($key, 60, fn () => $this->attempt(function () use ($folder, $page, $search, $perPage) {
+            // Sin búsqueda: UID SEARCH directo (la consulta de la librería tardaba ~5 veces más).
+            $uids = $search
+                ? $this->folder($folder)->messages()->whereText($search)->search()->all()
+                : $this->select($folder)->getConnection()->search(['ALL'], IMAP::ST_UID)->validatedData();
+            $uids = collect($uids)->map(fn ($uid) => (int) $uid)->sortDesc()->values();
 
-            return new LengthAwarePaginator($items, $uids->count(), $perPage, $page);
-        });
+            return [$this->summaries($folder, $uids->forPage($page, $perPage)->values()->all()), $uids->count()];
+        }));
+
+        return new LengthAwarePaginator($items, $total, $perPage, $page);
     }
 
     public function latestUnread(int $limit = 5): array
     {
         return Cache::remember($this->cacheKey('latest_unread'), 60, fn () => $this->attempt(function () use ($limit) {
-            $box = $this->folder('INBOX');
-            $uids = $box->messages()->whereUnseen()->search()
+            $uids = collect($this->select('INBOX')->getConnection()->search(['UNSEEN'], IMAP::ST_UID)->validatedData())
                 ->map(fn ($uid) => (int) $uid)->sortDesc()->take($limit)->values()->all();
 
-            return $this->summaries($box, $uids);
+            return $this->summaries('INBOX', $uids);
         }));
     }
 
     /** Resúmenes de varios correos con dos órdenes IMAP (marcas y encabezados). */
-    private function summaries(Folder $box, array $uids): array
+    private function summaries(string $path, array $uids): array
     {
         if (! $uids) {
             return [];
         }
 
-        $client = $this->client();
-        $client->openFolder($box->path);
+        $client = $this->select($path);
         $connection = $client->getConnection();
         $flags = $connection->flags($uids, IMAP::ST_UID)->validatedData();
         $headers = $connection->headers($uids, 'RFC822', IMAP::ST_UID)->validatedData();
@@ -118,6 +121,7 @@ class ImapMailbox implements Mailbox
             Cache::forget($this->cacheKey('unread')); // la campana baja al abrirlo
             Cache::forget($this->cacheKey('unread_by_folder'));
             Cache::forget($this->cacheKey('latest_unread'));
+            $this->bumpListVersion(); // en la lista ya sale como leído
 
             $attachments = [];
             foreach ($message->getAttachments()->values() as $index => $attachment) {
@@ -168,8 +172,7 @@ class ImapMailbox implements Mailbox
         }
 
         $this->attempt(function () use ($folder, $uids, $imapFlag, $on) {
-            $client = $this->client();
-            $client->openFolder($this->folder($folder)->path);
+            $client = $this->select($folder);
             foreach (array_map('intval', $uids) as $uid) {
                 $client->getConnection()->store([$imapFlag], $uid, $uid, $on ? '+' : '-', true, IMAP::ST_UID);
                 Cache::forget($this->cacheKey("message:{$folder}:{$uid}"));
@@ -185,8 +188,7 @@ class ImapMailbox implements Mailbox
         }
 
         $this->attempt(function () use ($folder, $uids, $target) {
-            $client = $this->client();
-            $client->openFolder($this->folder($folder)->path);
+            $client = $this->select($folder);
             $this->folder($target); // valida que exista
             $client->getConnection()->moveManyMessages(array_map('intval', $uids), $target, IMAP::ST_UID)->validatedData();
         });
@@ -195,10 +197,16 @@ class ImapMailbox implements Mailbox
 
     public function unreadByFolder(): array
     {
-        return Cache::remember($this->cacheKey('unread_by_folder'), 60, fn () => $this->attempt(function () {
+        // Cada STATUS es una ida y vuelta al servidor (~0,2 s en Gmail): solo se cuentan
+        // las carpetas donde los no leídos importan, y se guarda 2 minutos.
+        return Cache::remember($this->cacheKey('unread_by_folder'), 120, fn () => $this->attempt(function () {
             $connection = $this->client()->getConnection();
             $counts = [];
             foreach ($this->folders() as $folder) {
+                if (self::skipsUnreadCount($folder['path'])) {
+                    $counts[$folder['path']] = 0;
+                    continue;
+                }
                 try {
                     $counts[$folder['path']] = (int) ($connection->folderStatus($folder['path'], ['UNSEEN'])->validatedData()['unseen'] ?? 0);
                 } catch (Throwable $e) {
@@ -208,6 +216,18 @@ class ImapMailbox implements Mailbox
 
             return $counts;
         }));
+    }
+
+    /** Carpetas sin contador de no leídos: enviados, borradores, papelera y las vistas de Gmail. */
+    public static function skipsUnreadCount(string $path): bool
+    {
+        $name = strtolower(trim(preg_replace('/^(INBOX[.\/]|\[(Gmail|Google Mail)\]\/)/i', '', $path)));
+
+        return in_array($name, [
+            'sent', 'sent items', 'sent messages', 'sent mail', 'enviados', 'correo enviado',
+            'drafts', 'borradores', 'trash', 'bin', 'papelera', 'deleted items', 'deleted messages',
+            'all mail', 'todos', 'todos los correos', 'important', 'importantes', 'starred', 'destacados',
+        ], true);
     }
 
     /** Una sola orden IMAP (STATUS); se guarda 1 minuto para no conectarse en cada página. */
@@ -224,6 +244,7 @@ class ImapMailbox implements Mailbox
         Cache::forget($this->cacheKey('unread_by_folder'));
         Cache::forget($this->cacheKey('latest_unread'));
         Cache::forget($this->cacheKey('folders'));
+        $this->bumpListVersion();
     }
 
     public function appendToSent(string $raw): void
@@ -231,6 +252,34 @@ class ImapMailbox implements Mailbox
         $this->attempt(function () use ($raw) {
             $this->folder($this->config['sent_folder'])->appendMessage($raw, ['\\Seen']);
         });
+        $this->bumpListVersion();
+    }
+
+    /** Versión de las listas en caché; al subirla, las páginas guardadas dejan de usarse. */
+    private function listVersion(): int
+    {
+        return (int) Cache::get($this->cacheKey('list_version'), 0);
+    }
+
+    private function bumpListVersion(): void
+    {
+        Cache::forever($this->cacheKey('list_version'), $this->listVersion() + 1);
+    }
+
+    /**
+     * Selecciona la carpeta sin pedir al servidor la lista completa de carpetas
+     * (getFolderByPath la pide cada vez): se valida contra la lista en caché.
+     */
+    private function select(string $path): Client
+    {
+        if ($path !== 'INBOX' && ! collect($this->folders())->contains('path', $path)) {
+            $this->folder($path); // la pide al servidor; lanza si no existe
+        }
+
+        $client = $this->client();
+        $client->openFolder($path);
+
+        return $client;
     }
 
     public function test(): void

@@ -158,6 +158,17 @@ class MailModuleTest extends TestCase
 
         // Un buzón sin SMTP propio sigue saliendo por el del .env.
         $this->assertFalse($this->account->hasOwnSmtp());
+
+        // Carpetas de Gmail reconocidas; los no leídos solo se cuentan donde importan.
+        $special = \App\Http\Controllers\MailController::specialFolders(array_map(fn ($p) => ['path' => $p, 'name' => $p],
+            ['INBOX', '[Gmail]/Enviados', '[Gmail]/Papelera', '[Gmail]/Todos', '[Gmail]/Spam']));
+        $this->assertSame(['inbox' => 'INBOX', 'sent' => '[Gmail]/Enviados', 'trash' => '[Gmail]/Papelera', 'archive' => '[Gmail]/Todos', 'spam' => '[Gmail]/Spam'], $special);
+        foreach (['[Gmail]/Todos', '[Gmail]/Enviados', 'INBOX.Sent', 'INBOX.Trash', '[Gmail]/Importantes'] as $path) {
+            $this->assertTrue(\App\Services\Mail\ImapMailbox::skipsUnreadCount($path), $path);
+        }
+        foreach (['INBOX', '[Gmail]/Spam', 'INBOX.Proveedores'] as $path) {
+            $this->assertFalse(\App\Services\Mail\ImapMailbox::skipsUnreadCount($path), $path);
+        }
     }
 
     /** @test */
