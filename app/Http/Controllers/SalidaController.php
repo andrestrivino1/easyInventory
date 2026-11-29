@@ -507,7 +507,7 @@ class SalidaController extends Controller
             try {
                 $merger = new \iio\libmergepdf\Merger();
                 $merger->addFile($salidaPdfPath);
-                $merger->addFile($socialSecurityPdfPath);
+                $merger->addFile(\App\Support\PdfCompat::readable($socialSecurityPdfPath));
 
                 $mergedPdfOutput = $merger->merge();
                 $filename = 'Salida-' . $salida->salida_number . '.pdf';

@@ -1287,7 +1287,7 @@ class TransferOrderController extends Controller
             try {
                 $merger = new Merger();
                 $merger->addFile($transferPdfPath);
-                $merger->addFile($socialSecurityPdfPath);
+                $merger->addFile(\App\Support\PdfCompat::readable($socialSecurityPdfPath));
 
                 $mergedPdf = $merger->merge();
 
@@ -1360,7 +1360,7 @@ class TransferOrderController extends Controller
             try {
                 $merger = new Merger();
                 $merger->addFile($transferPdfPath);
-                $merger->addFile($socialSecurityPdfPath);
+                $merger->addFile(\App\Support\PdfCompat::readable($socialSecurityPdfPath));
 
                 $mergedPdf = $merger->merge();
 

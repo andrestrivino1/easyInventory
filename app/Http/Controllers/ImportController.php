@@ -886,6 +886,9 @@ class ImportController extends Controller
             return response()->download($reportPdfPath, $filename)->deleteFileAfterSend(true);
         }
 
+        // PDFs con compresión que FPDI no lee se convierten (copia temporal) antes de unir.
+        $pdfsToMerge = array_map(fn ($info) => ['path' => \App\Support\PdfCompat::readable($info['path'])] + $info, $pdfsToMerge);
+
         // Inicializar el mergeador de PDFs
         $merger = new Merger();
 
@@ -1512,6 +1515,8 @@ class ImportController extends Controller
      */
     private function mergeAllPdfsRobust($allPdfsToMerge, $tempDir, $timestamp)
     {
+        $allPdfsToMerge = array_map(fn ($info) => ['path' => \App\Support\PdfCompat::readable($info['path'])] + $info, $allPdfsToMerge);
+
         // Inicializar el mergeador de PDFs
         $merger = new Merger();
 
@@ -1984,6 +1989,15 @@ class ImportController extends Controller
         }
 
         $import = Import::findOrFail($id);
+
+        if ($import->hasArrived()) {
+            $message = 'La carga de esta importación ya llegó; la fecha estimada ya no se puede cambiar.';
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $message], 422);
+            }
+
+            return redirect()->back()->with('error', $message);
+        }
 
         $data = $request->validate([
             'arrival_date' => 'required|date',

@@ -201,6 +201,19 @@ class Import extends Model
         return $this->hasOne(Itr::class);
     }
 
+    /**
+     * La carga ya llegó: el funcionario confirmó el arribo, el admin confirmó la
+     * importación o está nacionalizada. Desde ahí ya no se mueve la fecha estimada.
+     */
+    public function hasArrived(): bool
+    {
+        return $this->status === 'recibido'
+            || $this->actual_arrival_date
+            || $this->received_at
+            || $this->isAdminConfirmed()
+            || $this->nationalized;
+    }
+
     /** Si el admin ya confirmó esta importación (va al final del listado y se deshabilita) */
     public function isAdminConfirmed(): bool
     {

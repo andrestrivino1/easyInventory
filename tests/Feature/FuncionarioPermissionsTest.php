@@ -75,6 +75,41 @@ class FuncionarioPermissionsTest extends TestCase
         ])->assertSessionHasErrors('provider_id');
     }
 
+    /** @test Pedido del 28-nov: la fecha estimada se corre mientras la carga no llega; ya llegada, no. */
+    public function the_funcionario_moves_the_estimated_date_only_until_the_cargo_arrives(): void
+    {
+        $funcionario = $this->funcionario();
+        $provider = $this->provider();
+        $estimatedButton = 'Actualizar fecha estimada';
+
+        $import = Import::create([
+            'user_id' => $provider->id, 'do_code' => 'VJP26-070', 'origin' => 'China', 'destination' => 'Colombia',
+            'departure_date' => now()->subDays(30)->toDateString(), 'arrival_date' => now()->addDay()->toDateString(), 'status' => 'pending',
+        ]);
+
+        // Aún no llega (llega mañana): confirmar arribo visible y fecha estimada disponible.
+        $this->actingAs($funcionario)->get(route('imports.funcionario-index'))->assertOk()
+            ->assertSee($estimatedButton)->assertSee('imp-btn-text imp-btn-keep">Confirmar arribo', false);
+
+        $this->actingAs($funcionario)->post(route('imports.update-estimated-arrival', $import->id), ['arrival_date' => now()->addDays(5)->toDateString()])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(now()->addDays(5)->toDateString(), \Carbon\Carbon::parse($import->fresh()->arrival_date)->toDateString());
+
+        // Confirmada por el admin = ya llegó: ni fecha estimada ni confirmar arribo.
+        $import->update(['admin_confirmed_at' => now()]);
+        $this->actingAs($funcionario)->get(route('imports.funcionario-index'))->assertOk()
+            ->assertDontSee($estimatedButton)->assertDontSee('Confirmar arribo</span>', false);
+        $this->actingAs($funcionario)->post(route('imports.update-estimated-arrival', $import->id), ['arrival_date' => now()->addDays(9)->toDateString()])
+            ->assertSessionHas('error');
+        $this->assertSame(now()->addDays(5)->toDateString(), \Carbon\Carbon::parse($import->fresh()->arrival_date)->toDateString());
+
+        // Arribo confirmado por el funcionario: tampoco.
+        $import->update(['admin_confirmed_at' => null]);
+        $this->actingAs($funcionario)->post(route('imports.update-arrival', $import->id), ['actual_arrival_date' => now()->toDateString()])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($funcionario)->get(route('imports.funcionario-index'))->assertOk()->assertDontSee($estimatedButton);
+    }
+
     /** @test Rol de Paola: ITR, conductores (con seguridad social) y correo; nada más. */
     public function the_accounting_assistant_only_reaches_itr_drivers_and_mail(): void
     {

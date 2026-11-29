@@ -251,7 +251,7 @@ class ImportLiquidationController extends Controller
                 continue;
             }
             if ($file->isPdf()) {
-                $parts[] = ['file' => $path];
+                $parts[] = ['file' => \App\Support\PdfCompat::readable($path)];
             } elseif ($file->isImage()) {
                 $img = 'data:' . $file->mime . ';base64,' . base64_encode(file_get_contents($path));
                 $html = '<html><body style="margin:0;font-family:DejaVu Sans,sans-serif;font-size:10px;">'

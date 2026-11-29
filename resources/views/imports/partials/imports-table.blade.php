@@ -47,7 +47,7 @@
     @media (max-width: 1440px) {
         #imports-table .imp-col-credit { display: none; }
         #imports-table .imp-credit-inline { display: block; }
-        #imports-table .imp-btn-text { display: none; }
+        #imports-table .imp-btn-text:not(.imp-btn-keep) { display: none; }
         #imports-table .ei-actions .ei-btn { padding-left: 10px; padding-right: 10px; }
         #imports-table td, #imports-table th { padding-left: 10px; padding-right: 10px; }
     }
@@ -91,7 +91,8 @@
                     $canNationalize = $isAdmin && $import->status === 'completed' && $progress >= 100 && !$import->nationalized;
                     // Admin y funcionario pueden corregir siempre; el proveedor solo antes de la confirmación del admin.
                     $canEdit = $isAdmin || $isFuncionario || ($isImporter && !$isAdminConfirmed);
-                    $arrivalPending = !$import->nationalized && $import->status !== 'recibido';
+                    // Ya arribó si el funcionario confirmó el arribo, el admin confirmó la importación o está nacionalizada.
+                    $arrivalPending = !$import->hasArrived();
                     $deliveryPending = !$import->nationalized && $import->status === 'recibido' && !$import->delivered_to_transport_at;
 
                     // Acción principal: lo siguiente que le toca hacer a este rol.
@@ -123,6 +124,10 @@
                         'pendiente_por_confirmar' => ['Pendiente por confirmar', 'warning'],
                     ];
                     [$statusText, $statusTone] = $statusLabels[$import->status] ?? [ucfirst($import->status), 'neutral'];
+                    // Confirmada por el admin = la carga ya llegó, aunque nadie marcara el arribo.
+                    if ($isAdminConfirmed && in_array($import->status, ['pending', 'in_transit', 'pendiente_por_confirmar'], true)) {
+                        [$statusText, $statusTone] = $statusLabels['recibido'];
+                    }
 
                     // El funcionario no ve los documentos con precios (proforma e invoice completas).
                     $documentFields = [
@@ -143,7 +148,8 @@
                     $menu = [];
                     if ($canEdit && $primary !== 'edit') $menu[] = 'edit';
                     if ($showLiquidation && $hasItems && !in_array($primary, ['liquidate', 'view-liquidation'])) $menu[] = 'liquidation';
-                    if ($isFuncionario && $import->status === 'pendiente_por_confirmar' && !$import->nationalized) $menu[] = 'estimated';
+                    // Mientras no haya llegado, el funcionario puede correr la fecha estimada si se atrasa.
+                    if ($isFuncionario && $arrivalPending) $menu[] = 'estimated';
                     if ($canReport) $menu[] = 'report';
                     if ($isAdmin && !$isAdminConfirmed && $primary !== 'confirm') $menu[] = 'confirm';
                     if ($canNationalize && !$isAdminConfirmed) $menu[] = 'nationalize';
@@ -221,7 +227,7 @@
                                     </form>
                                     @break
                                 @case('arrival')
-                                    <button type="button" class="ei-btn ei-btn-primary ei-btn-sm" title="Confirmar arribo" onclick="openUpdateModal({{ $import->id }}, '{{ $import->do_code }}')"><i class="bi bi-box-arrow-in-down"></i> <span class="imp-btn-text">Confirmar arribo</span></button>
+                                    <button type="button" class="ei-btn ei-btn-primary ei-btn-sm" title="Confirmar arribo" onclick="openUpdateModal({{ $import->id }}, '{{ $import->do_code }}')"><i class="bi bi-box-arrow-in-down"></i> <span class="imp-btn-text imp-btn-keep">Confirmar arribo</span></button>
                                     @break
                                 @case('deliver')
                                     <button type="button" class="ei-btn ei-btn-primary ei-btn-sm" title="Entregado a transporte" onclick="openDeliverTransportModal({{ $import->id }}, '{{ $import->do_code }}')"><i class="bi bi-truck"></i> <span class="imp-btn-text">Entregado a transporte</span></button>
