@@ -355,11 +355,11 @@
         $salidaEnCajas = in_array($salida->warehouse_id, \App\Models\Warehouse::getBodegasBuenaventuraIds());
         $existingProductsJson = $salida->products->map(function($p) use ($salidaEnCajas) {
             // En Buenaventura el campo va en cajas: láminas guardadas ÷ láminas por caja del contenedor.
-            $perBox = $salidaEnCajas && $p->tipo_medida === 'caja' ? $p->sheetsPerBoxFor($p->pivot->container_id) : 0;
+            $perBox = $salidaEnCajas && $p->tipo_medida === 'caja' ? ($p->pivot->sheets_per_box ?: $p->sheetsPerBoxFor($p->pivot->container_id)) : 0;
             return [
                 'product_id'   => $p->id,
                 'quantity_raw' => $perBox > 0 ? round($p->pivot->quantity / $perBox, 2) : $p->pivot->quantity,
-                'container_id' => $p->pivot->container_id,
+                'container_id' => $p->pivot->container_id && $p->pivot->sheets_per_box ? $p->pivot->container_id . '|' . (float) $p->pivot->sheets_per_box : $p->pivot->container_id,
             ];
         })->values()->toJson();
     @endphp
@@ -636,15 +636,16 @@
 
             // Obtener el container_id que se debe preseleccionar
             const quantityInput = document.getElementById(`quantity-${index}`);
-            const preContId = preselectedContainerId ||
-                (quantityInput ? parseInt(quantityInput.getAttribute('data-preselected-container')) || null : null);
+            const preContId = String(preselectedContainerId ||
+                (quantityInput ? quantityInput.getAttribute('data-preselected-container') || '' : ''));
+            let preMatched = false;
 
             if (containers.length === 0) {
                 containerBlock.style.display = 'none';
                 containerSelect.removeAttribute('required');
             } else if (containers.length === 1) {
                 const opt = document.createElement('option');
-                opt.value = containers[0].id;
+                opt.value = containerKey(containers[0]);
                 opt.textContent = containerLabel(containers[0]);
                 opt.selected = true;
                 containerSelect.appendChild(opt);
@@ -655,9 +656,13 @@
             } else {
                 containers.forEach(c => {
                     const opt = document.createElement('option');
-                    opt.value = c.id;
+                    opt.value = containerKey(c);
                     opt.textContent = containerLabel(c);
-                    if (preContId && c.id == preContId) opt.selected = true;
+                    // Coincide el contenedor y tamaño guardados; las salidas de antes solo tienen el contenedor.
+                    if (!preMatched && preContId && (containerKey(c) === preContId || (!preContId.includes('|') && String(c.id) === preContId))) {
+                        opt.selected = true;
+                        preMatched = true;
+                    }
                     containerSelect.appendChild(opt);
                 });
                 containerBlock.style.display = 'block';
@@ -672,6 +677,11 @@
         // =====================================================================
         // Info de stock del producto seleccionado
         // =====================================================================
+        // Valor de la opción: "contenedor|láminas por caja" (un contenedor puede traer cajas de 41 y de 33).
+        function containerKey(c) {
+            return c.key || String(c.id);
+        }
+
         // Etiqueta del contenedor con sus láminas por caja (un producto puede venir en cajas de 36, 41…).
         function containerLabel(c) {
             const spb = parseFloat(c.sheets_per_box) || 0;
@@ -699,7 +709,7 @@
                     const productId   = parseInt(selectedOption.value);
                     const productData = availableProducts.find(p => p.id === productId);
                     if (productData && productData.containers && productData.containers.length > 1) {
-                        const foundContainer = productData.containers.find(c => c.id === selectedContainerId);
+                        const foundContainer = productData.containers.find(c => containerKey(c) === containerSelect.value);
                         if (foundContainer && foundContainer.stock !== undefined) stock = foundContainer.stock;
                     }
                 }
@@ -708,7 +718,7 @@
                 let unidades = parseFloat(selectedOption.getAttribute('data-unidades')) || 1;
                 if (containerSelect && containerSelect.value) {
                     const pd = availableProducts.find(p => p.id === parseInt(selectedOption.value));
-                    const sc = pd && pd.containers ? pd.containers.find(c => c.id === parseInt(containerSelect.value)) : null;
+                    const sc = pd && pd.containers ? pd.containers.find(c => containerKey(c) === containerSelect.value) : null;
                     if (sc && parseFloat(sc.sheets_per_box) > 0) unidades = parseFloat(sc.sheets_per_box);
                 }
                 const quantity = parseInt(quantityInput.value) || 0;

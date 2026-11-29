@@ -36,7 +36,7 @@
                         @php
                             $isBuenaventura = in_array($salida->warehouse_id, $bodegasBuenaventuraIds);
                             $lines = $salida->products->map(function ($prod) use ($isBuenaventura) {
-                                $perBox = $isBuenaventura && $prod->tipo_medida === 'caja' ? $prod->sheetsPerBoxFor($prod->pivot->container_id) : 0;
+                                $perBox = $isBuenaventura && $prod->tipo_medida === 'caja' ? ($prod->pivot->sheets_per_box ?: $prod->sheetsPerBoxFor($prod->pivot->container_id)) : 0;
                                 $inBoxes = $perBox > 0;
                                 return [
                                     'name' => $prod->nombre,

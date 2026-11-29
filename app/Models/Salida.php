@@ -54,7 +54,7 @@ class Salida extends Model
     public function products()
     {
         return $this->belongsToMany(Product::class, 'salida_products')
-            ->withPivot('quantity', 'container_id')
+            ->withPivot('quantity', 'container_id', 'sheets_per_box')
             ->withTimestamps();
     }
 

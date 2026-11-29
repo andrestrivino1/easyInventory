@@ -119,6 +119,7 @@ class SalidaController extends Controller
      */
     public function store(Request $request)
     {
+        $this->splitContainerChoice($request);
         $user = Auth::user();
 
         $data = $request->validate([
@@ -139,6 +140,7 @@ class SalidaController extends Controller
             'products.*.product_id' => 'required|exists:products,id',
             'products.*.quantity' => 'required|integer|min:1',
             'products.*.container_id' => 'nullable|exists:containers,id',
+            'products.*.sheets_per_box' => 'nullable|numeric|min:0',
         ]);
 
         // Validar que el usuario tenga permiso para esta bodega
@@ -197,6 +199,8 @@ class SalidaController extends Controller
                 // Calcular stock real de la bodega
                 $stock = 0;
                 $containerId = null;
+                $chosenSpb = null;   // láminas por caja elegidas (cajas de 41, de 33…)
+                $singleSize = true;  // el producto viene en un solo tamaño de caja en ese contenedor
 
                 if (in_array($data['warehouse_id'], $bodegasQueRecibenContenedores)) {
                     // Bodega que recibe contenedores: stock desde container_product
@@ -212,6 +216,12 @@ class SalidaController extends Controller
 
                     if ($chosenContainerId) {
                         $cpQuery->where('container_product.container_id', $chosenContainerId);
+                    }
+                    // Un contenedor puede traer el mismo producto en cajas de 41 y de 33: se filtra por el tamaño elegido.
+                    if ($chosenContainerId && isset($productData['sheets_per_box']) && $productData['sheets_per_box'] !== '' && $productData['sheets_per_box'] !== null) {
+                        $chosenSpb = round((float) $productData['sheets_per_box'], 2);
+                        $singleSize = (clone $cpQuery)->distinct()->count('container_product.sheets_per_box') <= 1;
+                        $cpQuery->whereRaw('ABS(container_product.sheets_per_box - ?) < 0.001', [$chosenSpb]);
                     }
 
                     $containerProducts = $cpQuery->get();
@@ -238,6 +248,14 @@ class SalidaController extends Controller
 
                     if ($chosenContainerId) {
                         $salidasQuery->where('salida_products.container_id', $chosenContainerId);
+                    }
+                    if ($chosenSpb !== null) {
+                        $salidasQuery->where(function ($w) use ($chosenSpb, $singleSize) {
+                            $w->whereRaw('ABS(salida_products.sheets_per_box - ?) < 0.001', [$chosenSpb]);
+                            if ($singleSize) {
+                                $w->orWhereNull('salida_products.sheets_per_box'); // salidas de antes, sin tamaño guardado
+                            }
+                        });
                     }
 
                     foreach ($salidasQuery->select('salida_products.quantity')->get() as $sp) {
@@ -299,7 +317,7 @@ class SalidaController extends Controller
                 $isBuenaventura = in_array($data['warehouse_id'], $bodegasBuenaventuraIds);
 
                 // Láminas por caja del contenedor elegido (36, 41, …); si no hay, la del producto.
-                $perBox = $product->sheetsPerBoxFor($containerId);
+                $perBox = $chosenSpb ?: $product->sheetsPerBoxFor($containerId);
 
                 // Convertir cantidad según el tipo de bodega
                 $quantity = $productData['quantity'];
@@ -333,6 +351,7 @@ class SalidaController extends Controller
                 $productsToAttach[] = [
                     'product_id' => $productData['product_id'],
                     'container_id' => $containerId, // Obtener el contenedor del producto
+                    'sheets_per_box' => $containerId && $perBox > 0 ? $perBox : null,
                     'quantity' => $quantity, // Cantidad en láminas (unidades) - siempre se guarda en láminas
                 ];
             }
@@ -367,7 +386,8 @@ class SalidaController extends Controller
                     // La cantidad ya está en láminas (unidades) para clientes y funcionarios
                     $pivotData = [
                         'quantity' => $item['quantity'], // Cantidad en láminas (unidades)
-                        'container_id' => $item['container_id']
+                        'container_id' => $item['container_id'],
+                        'sheets_per_box' => $item['sheets_per_box'] ?? null,
                     ];
 
                     $salida->products()->attach($item['product_id'], $pivotData);
@@ -474,7 +494,7 @@ class SalidaController extends Controller
         $salida->load([
             'warehouse',
             'products' => function ($query) {
-                $query->withPivot('quantity', 'container_id');
+                $query->withPivot('quantity', 'container_id', 'sheets_per_box');
             },
             'user',
             'driver'
@@ -567,7 +587,7 @@ class SalidaController extends Controller
             $salida->load([
                 'warehouse',
                 'products' => function ($query) {
-                    $query->withPivot('quantity', 'container_id');
+                    $query->withPivot('quantity', 'container_id', 'sheets_per_box');
                 },
                 'user',
                 'driver'
@@ -605,7 +625,7 @@ class SalidaController extends Controller
         $salida->load([
             'warehouse',
             'products' => function ($q) {
-                $q->withPivot('quantity', 'container_id');
+                $q->withPivot('quantity', 'container_id', 'sheets_per_box');
             },
             'driver',
         ]);
@@ -631,6 +651,7 @@ class SalidaController extends Controller
      */
     public function update(Request $request, Salida $salida)
     {
+        $this->splitContainerChoice($request);
         $user = Auth::user();
 
         if ($user->rol !== 'admin') {
@@ -655,6 +676,7 @@ class SalidaController extends Controller
             'products.*.product_id' => 'required|exists:products,id',
             'products.*.quantity' => 'required|integer|min:1',
             'products.*.container_id' => 'nullable|exists:containers,id',
+            'products.*.sheets_per_box' => 'nullable|numeric|min:0',
         ]);
 
         DB::beginTransaction();
@@ -684,6 +706,8 @@ class SalidaController extends Controller
 
                 $stock = 0;
                 $containerId = null;
+                $chosenSpb = null;   // láminas por caja elegidas (cajas de 41, de 33…)
+                $singleSize = true;  // el producto viene en un solo tamaño de caja en ese contenedor
 
                 if (in_array($data['warehouse_id'], $bodegasQueRecibenContenedores)) {
                     $chosenContainerId = !empty($productData['container_id']) ? (int) $productData['container_id'] : null;
@@ -697,6 +721,12 @@ class SalidaController extends Controller
 
                     if ($chosenContainerId) {
                         $cpQuery->where('container_product.container_id', $chosenContainerId);
+                    }
+                    // Un contenedor puede traer el mismo producto en cajas de 41 y de 33: se filtra por el tamaño elegido.
+                    if ($chosenContainerId && isset($productData['sheets_per_box']) && $productData['sheets_per_box'] !== '' && $productData['sheets_per_box'] !== null) {
+                        $chosenSpb = round((float) $productData['sheets_per_box'], 2);
+                        $singleSize = (clone $cpQuery)->distinct()->count('container_product.sheets_per_box') <= 1;
+                        $cpQuery->whereRaw('ABS(container_product.sheets_per_box - ?) < 0.001', [$chosenSpb]);
                     }
 
                     foreach ($cpQuery->get() as $cp) {
@@ -719,6 +749,14 @@ class SalidaController extends Controller
 
                     if ($chosenContainerId) {
                         $salidasQuery->where('salida_products.container_id', $chosenContainerId);
+                    }
+                    if ($chosenSpb !== null) {
+                        $salidasQuery->where(function ($w) use ($chosenSpb, $singleSize) {
+                            $w->whereRaw('ABS(salida_products.sheets_per_box - ?) < 0.001', [$chosenSpb]);
+                            if ($singleSize) {
+                                $w->orWhereNull('salida_products.sheets_per_box'); // salidas de antes, sin tamaño guardado
+                            }
+                        });
                     }
 
                     foreach ($salidasQuery->select('salida_products.quantity')->get() as $sp) {
@@ -763,7 +801,7 @@ class SalidaController extends Controller
                 }
 
                 // Láminas por caja del contenedor elegido (36, 41, …); si no hay, la del producto.
-                $perBox = $product->sheetsPerBoxFor($containerId);
+                $perBox = $chosenSpb ?: $product->sheetsPerBoxFor($containerId);
 
                 // Convertir cantidad según el tipo de bodega
                 $quantity = $productData['quantity'];
@@ -794,6 +832,7 @@ class SalidaController extends Controller
                 $productsToAttach[] = [
                     'product_id' => $productData['product_id'],
                     'container_id' => $containerId,
+                    'sheets_per_box' => $containerId && $perBox > 0 ? $perBox : null,
                     'quantity' => $quantity,
                 ];
             }
@@ -824,6 +863,7 @@ class SalidaController extends Controller
                 $salida->products()->attach($item['product_id'], [
                     'quantity' => $item['quantity'],
                     'container_id' => $item['container_id'],
+                    'sheets_per_box' => $item['sheets_per_box'] ?? null,
                 ]);
             }
 
@@ -1114,14 +1154,23 @@ class SalidaController extends Controller
                         ->where('container_product.boxes', '>', 0)
                         ->select('container_product.container_id', 'containers.reference', 'container_product.boxes', 'container_product.sheets_per_box')
                         ->get();
+                    $sizesPerContainer = $cpRows->groupBy('container_id')->map->count();
                     foreach ($cpRows as $cpRow) {
                         // Stock del contenedor = cajas × láminas por caja - salidas de ese contenedor
                         $containerStock = ($cpRow->boxes ?? 0) * ($cpRow->sheets_per_box ?? 0);
+                        $spb = (float) $cpRow->sheets_per_box;
+                        $singleSize = $sizesPerContainer[$cpRow->container_id] <= 1;
                         $salidasContainer = DB::table('salida_products')
                             ->join('salidas', 'salida_products.salida_id', '=', 'salidas.id')
                             ->where('salidas.warehouse_id', $warehouseId)
                             ->where('salida_products.product_id', $product->id)
                             ->where('salida_products.container_id', $cpRow->container_id)
+                            ->where(function ($w) use ($spb, $singleSize) {
+                                $w->whereRaw('ABS(salida_products.sheets_per_box - ?) < 0.001', [$spb]);
+                                if ($singleSize) {
+                                    $w->orWhereNull('salida_products.sheets_per_box');
+                                }
+                            })
                             ->sum('salida_products.quantity');
                         $containerStock = max(0, $containerStock - $salidasContainer);
 
@@ -1129,7 +1178,8 @@ class SalidaController extends Controller
                             'id' => $cpRow->container_id,
                             'reference' => $cpRow->reference,
                             'stock' => $containerStock,
-                            'sheets_per_box' => (float) $cpRow->sheets_per_box,
+                            'sheets_per_box' => $spb,
+                            'key' => $cpRow->container_id . '|' . $spb,
                         ];
                     }
                 } else {
@@ -1234,5 +1284,25 @@ class SalidaController extends Controller
         ]);
 
         return response()->json($productsWithStock);
+    }
+    /**
+     * El selector manda "contenedor|láminas por caja" (ej. 115|33): se separa en
+     * container_id y sheets_per_box antes de validar.
+     */
+    private function splitContainerChoice(Request $request): void
+    {
+        $products = $request->input('products');
+        if (! is_array($products)) {
+            return;
+        }
+        foreach ($products as $i => $item) {
+            $choice = is_array($item) ? (string) ($item['container_id'] ?? '') : '';
+            if (strpos($choice, '|') !== false) {
+                [$containerId, $perBox] = explode('|', $choice, 2);
+                $products[$i]['container_id'] = $containerId;
+                $products[$i]['sheets_per_box'] = $perBox;
+            }
+        }
+        $request->merge(['products' => $products]);
     }
 }

@@ -667,7 +667,7 @@
             } else if (containers.length === 1) {
                 // Solo un contenedor: auto-seleccionar y mostrar como info
                 const opt = document.createElement('option');
-                opt.value = containers[0].id;
+                opt.value = containerKey(containers[0]);
                 opt.textContent = containerLabel(containers[0]);
                 opt.selected = true;
                 containerSelect.appendChild(opt);
@@ -679,7 +679,7 @@
                 // Múltiples contenedores: mostrar dropdown para elegir
                 containers.forEach(c => {
                     const opt = document.createElement('option');
-                    opt.value = c.id;
+                    opt.value = containerKey(c);
                     opt.textContent = containerLabel(c);
                     opt.setAttribute('data-container-id', c.id);
                     containerSelect.appendChild(opt);
@@ -691,6 +691,11 @@
             }
 
             updateProductInfo(index);
+        }
+
+        // Valor de la opción: "contenedor|láminas por caja" (un contenedor puede traer cajas de 41 y de 33).
+        function containerKey(c) {
+            return c.key || String(c.id);
         }
 
         // Etiqueta del contenedor con sus láminas por caja (un producto puede venir en cajas de 36, 41…).
@@ -723,7 +728,7 @@
                     const productId = parseInt(selectedOption.value);
                     const productData = availableProducts.find(p => p.id === productId);
                     if (productData && productData.containers && productData.containers.length > 1) {
-                        const foundContainer = productData.containers.find(c => c.id === selectedContainerId);
+                        const foundContainer = productData.containers.find(c => containerKey(c) === containerSelect.value);
                         if (foundContainer && foundContainer.stock !== undefined) {
                             stock = foundContainer.stock;
                         }
@@ -734,7 +739,7 @@
                 let unidades = parseFloat(selectedOption.getAttribute('data-unidades')) || 1;
                 if (containerSelect && containerSelect.value) {
                     const pd = availableProducts.find(p => p.id === parseInt(selectedOption.value));
-                    const sc = pd && pd.containers ? pd.containers.find(c => c.id === parseInt(containerSelect.value)) : null;
+                    const sc = pd && pd.containers ? pd.containers.find(c => containerKey(c) === containerSelect.value) : null;
                     if (sc && parseFloat(sc.sheets_per_box) > 0) unidades = parseFloat(sc.sheets_per_box);
                 }
                 const quantity = parseInt(quantityInput.value) || 0;
