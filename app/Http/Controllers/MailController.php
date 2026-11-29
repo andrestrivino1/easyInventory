@@ -317,7 +317,8 @@ class MailController extends Controller
         ];
 
         try {
-            Mail::to($to)->cc($cc)->bcc($bcc)->send($mail);
+            // Por el SMTP propio del buzón (Gmail) o por el del .env (GoDaddy).
+            $this->account->mailer()->to($to)->cc($cc)->bcc($bcc)->send($mail);
         } catch (Throwable $e) {
             EmailLog::create($log + ['status' => 'fallido', 'error' => mb_substr($e->getMessage(), 0, 2000)]);
 
@@ -328,7 +329,7 @@ class MailController extends Controller
 
         // Copia en Enviados para que se vea también en el webmail.
         $warning = null;
-        if ($mail->built && $this->mailbox->isConfigured()) {
+        if ($mail->built && $this->mailbox->isConfigured() && ! $this->account->savesSentCopyItself()) {
             try {
                 $this->mailbox->appendToSent($mail->built->toString());
             } catch (MailboxException $e) {
@@ -356,12 +357,12 @@ class MailController extends Controller
 
         $smtp = ['ok' => false, 'message' => ''];
         try {
-            $transport = Mail::getSwiftMailer()->getTransport();
+            $transport = $this->account->mailer()->getSwiftMailer()->getTransport();
             $transport->start();
             $transport->stop();
-            $smtp = ['ok' => true, 'message' => 'Conectado a ' . config('mail.mailers.smtp.host') . ':' . config('mail.mailers.smtp.port') . '.'];
+            $smtp = ['ok' => true, 'message' => 'Conectado a ' . $this->account->smtpLabel() . '.'];
         } catch (Throwable $e) {
-            $smtp['message'] = str_replace((string) config('mail.mailers.smtp.password'), '***', $e->getMessage()) ?: 'Error desconocido.';
+            $smtp['message'] = str_replace([(string) config('mail.mailers.smtp.password'), (string) $this->account->password], '***', $e->getMessage()) ?: 'Error desconocido.';
         }
 
         return view('mail.test', [
@@ -492,14 +493,16 @@ class MailController extends Controller
     public static function specialFolders(array $folders): array
     {
         $aliases = [
-            'inbox' => ['inbox'], 'sent' => ['sent', 'sent items', 'sent messages', 'enviados'],
+            'inbox' => ['inbox'], 'sent' => ['sent', 'sent items', 'sent messages', 'sent mail', 'enviados', 'correo enviado'],
             'drafts' => ['drafts', 'borradores'], 'spam' => ['spam', 'junk', 'junk e-mail'],
-            'trash' => ['trash', 'deleted items', 'deleted messages', 'papelera'], 'archive' => ['archive', 'archivo'],
+            'trash' => ['trash', 'bin', 'deleted items', 'deleted messages', 'papelera'],
+            // En Gmail archivar = sacar de la bandeja de entrada, o sea, dejarlo solo en "Todos".
+            'archive' => ['archive', 'archivo', 'all mail', 'todos', 'todos los correos'],
             'scheduled' => ['scheduled'],
         ];
         $found = [];
         foreach ($folders as $folder) {
-            $name = strtolower(trim(preg_replace('/^INBOX[.\/]/i', '', $folder['path'])));
+            $name = strtolower(trim(preg_replace('/^(INBOX[.\/]|\[(Gmail|Google Mail)\]\/)/i', '', $folder['path'])));
             foreach ($aliases as $key => $names) {
                 if (! isset($found[$key]) && in_array($name, $names, true)) {
                     $found[$key] = $folder['path'];

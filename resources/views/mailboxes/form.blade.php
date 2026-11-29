@@ -30,7 +30,7 @@
             <input type="text" id="mb-name" name="name" class="ei-input" value="{{ old('name', $mailbox->name) }}" placeholder="Vidrios J&P - Importaciones">
         </div>
         <div class="ei-field" style="margin-bottom:14px;">
-            <label for="mb-password">Contraseña del buzón en GoDaddy</label>
+            <label for="mb-password">Contraseña del buzón <span class="ei-cell-sub">(GoDaddy: la del correo · Gmail: una contraseña de aplicación)</span></label>
             <input type="password" id="mb-password" name="password" class="ei-input" {{ $editing ? '' : 'required' }} autocomplete="new-password"
                 placeholder="{{ $editing ? 'Dejar vacío para conservar la actual' : '' }}">
         </div>
@@ -53,7 +53,12 @@
         </div>
 
         <details style="border-top:1px solid var(--ei-border); padding-top:14px; margin-bottom:14px;">
-            <summary style="cursor:pointer; font-size:14px; font-weight:600;">Servidor (opcional)</summary>
+            <summary style="cursor:pointer; font-size:14px; font-weight:600;">Servidor (opcional · para Gmail)</summary>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:10px 0;">
+                <button type="button" class="ei-btn ei-btn-secondary ei-btn-sm" id="mb-gmail"><i class="bi bi-google"></i> Usar Gmail</button>
+                <button type="button" class="ei-btn ei-btn-ghost ei-btn-sm" id="mb-default">Volver a GoDaddy (.env)</button>
+                <span class="ei-cell-sub">Gmail pide la verificación en dos pasos y una <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">contraseña de aplicación</a>.</span>
+            </div>
             <p style="font-size:13px; color:var(--ei-text-soft); margin:8px 0;">Vacío = lo del .env: {{ $defaults['host'] ?: '—' }}:{{ $defaults['port'] }} ({{ $defaults['encryption'] }}), enviados en "{{ $defaults['sent_folder'] }}".</p>
             <div style="display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px;">
                 <div class="ei-field"><label for="mb-host">Servidor IMAP</label><input type="text" id="mb-host" name="imap_host" class="ei-input" value="{{ old('imap_host', $mailbox->imap_host) }}"></div>
@@ -63,6 +68,18 @@
                         <option value="">Predeterminado</option>
                         @foreach(['ssl', 'tls', 'starttls'] as $enc)
                             <option value="{{ $enc }}" {{ old('imap_encryption', $mailbox->imap_encryption) === $enc ? 'selected' : '' }}>{{ strtoupper($enc) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <div style="display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px; margin-top:10px;">
+                <div class="ei-field"><label for="mb-smtp-host">Servidor de salida (SMTP)</label><input type="text" id="mb-smtp-host" name="smtp_host" class="ei-input" value="{{ old('smtp_host', $mailbox->smtp_host) }}" placeholder="Vacío = {{ config('mail.mailers.smtp.host') }}"></div>
+                <div class="ei-field"><label for="mb-smtp-port">Puerto</label><input type="number" id="mb-smtp-port" name="smtp_port" class="ei-input" value="{{ old('smtp_port', $mailbox->smtp_port) }}"></div>
+                <div class="ei-field"><label for="mb-smtp-enc">Cifrado</label>
+                    <select id="mb-smtp-enc" name="smtp_encryption" class="ei-select">
+                        <option value="">Predeterminado</option>
+                        @foreach(['ssl', 'tls'] as $enc)
+                            <option value="{{ $enc }}" {{ old('smtp_encryption', $mailbox->smtp_encryption) === $enc ? 'selected' : '' }}>{{ strtoupper($enc) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -90,6 +107,18 @@
         const sync = () => { list.style.opacity = all.checked ? .4 : 1; list.querySelectorAll('input').forEach(i => i.disabled = all.checked); };
         all.addEventListener('change', sync);
         sync();
+    })();
+
+    // Datos de servidor de Gmail / volver a los del .env.
+    (function () {
+        const set = (values) => Object.entries(values).forEach(([id, v]) => { document.getElementById(id).value = v; });
+        document.getElementById('mb-gmail').addEventListener('click', () => set({
+            'mb-host': 'imap.gmail.com', 'mb-port': 993, 'mb-enc': 'ssl',
+            'mb-smtp-host': 'smtp.gmail.com', 'mb-smtp-port': 465, 'mb-smtp-enc': 'ssl', 'mb-sent': '[Gmail]/Enviados',
+        }));
+        document.getElementById('mb-default').addEventListener('click', () => set({
+            'mb-host': '', 'mb-port': '', 'mb-enc': '', 'mb-smtp-host': '', 'mb-smtp-port': '', 'mb-smtp-enc': '', 'mb-sent': '',
+        }));
     })();
 </script>
 @endsection

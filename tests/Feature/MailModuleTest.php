@@ -126,6 +126,40 @@ class MailModuleTest extends TestCase
         $this->assertSame($this->admin->id, $log->user_id);
     }
 
+    /** @test 29-nov: un buzón de Gmail envía por smtp.gmail.com con su cuenta y Gmail guarda la copia en Enviados. */
+    public function a_gmail_mailbox_sends_through_its_own_smtp(): void
+    {
+        $this->actingAs($this->admin)->post(route('mailboxes.store'), [
+            'email' => 'Personal@gmail.com', 'password' => 'clave-de-aplicacion', 'active' => 1, 'users' => [$this->admin->id],
+            'imap_host' => 'imap.gmail.com', 'imap_port' => 993, 'imap_encryption' => 'ssl',
+            'smtp_host' => 'smtp.gmail.com', 'smtp_port' => 465, 'smtp_encryption' => 'ssl', 'sent_folder' => '[Gmail]/Enviados',
+        ])->assertSessionHasNoErrors();
+        $gmail = MailboxAccount::where('email', 'personal@gmail.com')->firstOrFail();
+        $this->assertTrue($gmail->hasOwnSmtp());
+        $this->assertTrue($gmail->savesSentCopyItself());
+
+        // La configuración que arma: su servidor, su correo y su contraseña de aplicación.
+        $other = MailboxAccount::create(['email' => 'otra@gmail.com', 'password' => 'otra-clave', 'smtp_host' => 'smtp.gmail.com', 'active' => true]);
+        $other->mailer();
+        $config = config("mail.mailers.mailbox_{$other->id}");
+        $this->assertSame(['smtp', 'smtp.gmail.com', 465, 'ssl', 'otra@gmail.com', 'otra-clave'],
+            [$config['transport'], $config['host'], $config['port'], $config['encryption'], $config['username'], $config['password']]);
+
+        // Envío: por el mailer del buzón (aquí "array"), no por el del .env, y sin copia duplicada en Enviados.
+        config(["mail.mailers.mailbox_{$gmail->id}" => ['transport' => 'array']]);
+        $gmailBox = $this->manager->box('personal@gmail.com');
+        $this->actingAs($this->admin)->post(route('mail.send'), ['buzon' => $gmail->id, 'to' => 'yo@vm.test', 'subject' => 'Prueba Gmail', 'body' => 'Hola'])
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+
+        $this->assertCount(1, Mail::mailer("mailbox_{$gmail->id}")->getSwiftMailer()->getTransport()->messages());
+        $this->assertCount(0, Mail::getSwiftMailer()->getTransport()->messages(), 'No sale por GoDaddy');
+        $this->assertSame(['personal@gmail.com'], array_keys(Mail::mailer("mailbox_{$gmail->id}")->getSwiftMailer()->getTransport()->messages()->first()->getFrom()));
+        $this->assertCount(0, $gmailBox->appended);
+
+        // Un buzón sin SMTP propio sigue saliendo por el del .env.
+        $this->assertFalse($this->account->hasOwnSmtp());
+    }
+
     /** @test */
     public function invalid_addresses_are_rejected_and_smtp_failures_are_logged(): void
     {
