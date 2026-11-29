@@ -26,7 +26,7 @@ class LiquidacionReportController extends Controller
     public function index(Request $request)
     {
         $data = $this->buildReport($request);
-        $data['drivers'] = Driver::orderBy('name')->get(['id', 'name', 'vehicle_plate']);
+        $data['drivers'] = Driver::vehicles()->orderBy('name')->get(['id', 'name', 'vehicle_plate']);
 
         return view('liquidaciones.reportes.index', $data);
     }

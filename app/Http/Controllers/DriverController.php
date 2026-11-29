@@ -36,7 +36,12 @@ class DriverController extends Controller
             'name' => 'required|string|max:100',
             'identity' => 'required|string|max:20|unique:drivers,identity',
             'phone' => 'nullable|string|max:20',
-            'vehicle_plate' => 'required|string|max:20|unique:drivers,vehicle_plate',
+            // El personal de nómina (no maneja) no tiene placa.
+            'vehicle_plate' => 'nullable|required_unless:kind,personal|string|max:20|unique:drivers,vehicle_plate',
+            'kind' => 'nullable|in:conductor,personal',
+            'payroll' => 'nullable|in:' . implode(',', array_keys(Driver::PAYROLLS)),
+            'identity_document' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'remove_identity_document' => 'nullable|boolean',
             'photo' => 'nullable|image|max:2048',
             'vehicle_photo' => 'nullable|image|max:2048',
             'social_security_date' => 'nullable|date',
@@ -58,7 +63,11 @@ class DriverController extends Controller
         }
 
         $data['active'] = true;
-        unset($data['photo'], $data['vehicle_photo']);
+        $data['kind'] = $data['kind'] ?? 'conductor';
+        if ($request->hasFile('identity_document')) {
+            $data['identity_document_path'] = $request->file('identity_document')->store('drivers/cedulas');
+        }
+        unset($data['photo'], $data['vehicle_photo'], $data['identity_document'], $data['remove_identity_document']);
         Driver::create($data);
         return redirect()->route('drivers.index')->with('success', 'Driver created successfully.');
     }
@@ -84,7 +93,11 @@ class DriverController extends Controller
             'name' => 'required|string|max:100',
             'identity' => 'required|string|max:20|unique:drivers,identity,' . $driver->id,
             'phone' => 'nullable|string|max:20',
-            'vehicle_plate' => 'required|string|max:20|unique:drivers,vehicle_plate,' . $driver->id,
+            'vehicle_plate' => 'nullable|required_unless:kind,personal|string|max:20|unique:drivers,vehicle_plate,' . $driver->id,
+            'kind' => 'nullable|in:conductor,personal',
+            'payroll' => 'nullable|in:' . implode(',', array_keys(Driver::PAYROLLS)),
+            'identity_document' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'remove_identity_document' => 'nullable|boolean',
             'active' => 'required|boolean',
             'photo' => 'nullable|image|max:2048',
             'vehicle_photo' => 'nullable|image|max:2048',
@@ -115,7 +128,18 @@ class DriverController extends Controller
             $data['social_security_pdf'] = $request->file('social_security_pdf')->store('drivers', 'public');
         }
 
-        unset($data['photo'], $data['vehicle_photo']);
+        // Copia de la cédula: en disco privado (no en public), se ve por una ruta con sesión.
+        if ($request->hasFile('identity_document')) {
+            if ($driver->identity_document_path) {
+                Storage::delete($driver->identity_document_path);
+            }
+            $data['identity_document_path'] = $request->file('identity_document')->store('drivers/cedulas');
+        } elseif ($request->boolean('remove_identity_document') && $driver->identity_document_path) {
+            Storage::delete($driver->identity_document_path);
+            $data['identity_document_path'] = null;
+        }
+        $data['kind'] = $data['kind'] ?? ($driver->kind ?: 'conductor');
+        unset($data['photo'], $data['vehicle_photo'], $data['identity_document'], $data['remove_identity_document']);
         $driver->update($data);
         return redirect()->route('drivers.index')->with('success', 'Driver updated successfully.');
     }
@@ -148,6 +172,15 @@ class DriverController extends Controller
         return response()->file($fullPath, [
             'Content-Type' => $mimeType,
         ]);
+    }
+
+    /** Copia de la cédula (privada): solo quienes administran conductores. */
+    public function viewIdentityDocument(Driver $driver)
+    {
+        abort_unless(in_array(\Illuminate\Support\Facades\Auth::user()->rol, ['admin', 'funcionario', 'asistente_contable'], true), 403);
+        abort_unless($driver->identity_document_path && Storage::exists($driver->identity_document_path), 404);
+
+        return Storage::response($driver->identity_document_path);
     }
 
     // View driver photo

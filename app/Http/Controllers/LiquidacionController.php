@@ -70,7 +70,7 @@ class LiquidacionController extends Controller
             }
         }
 
-        $drivers = Driver::where('active', 1)
+        $drivers = Driver::vehicles()->where('active', 1)
             ->when($assignedIds !== null, fn ($q) => $q->whereIn('id', $assignedIds))
             ->orderBy('name')->get(['id', 'name']);
         $routes = LiquidacionRoute::orderBy('name')->get(['id', 'name']);
@@ -85,7 +85,7 @@ class LiquidacionController extends Controller
     {
         $user = auth()->user();
         $assignedIds = $user->isPlacas() ? $user->assignedDriverIds() : null;
-        $drivers = Driver::where('active', 1)
+        $drivers = Driver::vehicles()->where('active', 1)
             ->when($assignedIds !== null, fn ($q) => $q->whereIn('id', $assignedIds))
             ->orderBy('name')->get(['id', 'name', 'vehicle_plate', 'vehicle_owner', 'phone']);
         $routes = LiquidacionRoute::active()->orderBy('name')->get(['id', 'name', 'origen', 'destino']);
@@ -159,7 +159,7 @@ class LiquidacionController extends Controller
         $user = auth()->user();
         $assignedIds = $user->isPlacas() ? $user->assignedDriverIds() : null;
         $liquidacion->load(['expenses.category', 'tolls']);
-        $drivers = Driver::where('active', 1)
+        $drivers = Driver::vehicles()->where('active', 1)
             ->when($assignedIds !== null, fn ($q) => $q->whereIn('id', $assignedIds))
             ->orderBy('name')->get(['id', 'name', 'vehicle_plate']);
         $routes = LiquidacionRoute::active()->orderBy('name')->get(['id', 'name', 'origen', 'destino']);

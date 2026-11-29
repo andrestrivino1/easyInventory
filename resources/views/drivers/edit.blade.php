@@ -129,6 +129,8 @@
                     value="{{ old('identity', $driver->identity) }}">
                 @error('identity') <div class="invalid-feedback">{{ $message }}</div>@enderror
 
+                @include('drivers.partials.payroll-fields', ['driver' => $driver])
+
                 <label for="phone">Teléfono</label>
                 <input name="phone" type="text" class="form-control" maxlength="20"
                     value="{{ old('phone', $driver->phone) }}">
@@ -145,7 +147,7 @@
                 @error('photo') <div class="invalid-feedback">{{ $message }}</div>@enderror
 
                 <label for="vehicle_plate">Placa*</label>
-                <input name="vehicle_plate" type="text" class="form-control" required maxlength="20"
+                <input name="vehicle_plate" type="text" class="form-control" maxlength="20"
                     value="{{ old('vehicle_plate', $driver->vehicle_plate) }}">
                 @error('vehicle_plate') <div class="invalid-feedback">{{ $message }}</div>@enderror
 

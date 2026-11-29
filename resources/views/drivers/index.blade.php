@@ -12,6 +12,9 @@
 
 <div class="ei-page" style="max-width:1300px;">
     <x-page-header title="Conductores" subtitle="Conductores y vehículos, con el estado de su seguridad social.">
+        @if(in_array(Auth::user()->rol, \App\Http\Controllers\SocialSecurityMailController::ROLES, true))
+            <a href="{{ route('drivers.social-security') }}" class="ei-btn ei-btn-secondary"><i class="bi bi-send"></i> Seguridad social a puertos</a>
+        @endif
         <a href="{{ route('drivers.create') }}" class="ei-btn ei-btn-primary"><i class="bi bi-plus-lg"></i> Nuevo conductor</a>
     </x-page-header>
 
@@ -56,6 +59,12 @@
                                     <div>
                                         <div class="ei-cell-main">{{ $driver->name }}</div>
                                         <div class="ei-cell-sub">C.C. {{ $driver->identity }}</div>
+                                        @if($driver->isPersonal() || $driver->payroll)
+                                            <div style="margin-top:2px;">
+                                                @if($driver->isPersonal())<span class="ei-badge ei-badge-neutral">Personal</span>@endif
+                                                @if($driver->payroll)<span class="ei-badge ei-badge-info">Nómina {{ $driver->payroll_label }}</span>@endif
+                                            </div>
+                                        @endif
                                     </div>
                                 </div>
                             </td>

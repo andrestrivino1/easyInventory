@@ -9,9 +9,18 @@ class Driver extends Model
 {
     protected $table = 'drivers';
     public $timestamps = false;
+    /** Tipos: conductor (con vehículo) o personal de nómina que no maneja (p. ej. Gheidy). */
+    public const KINDS = ['conductor' => 'Conductor', 'personal' => 'Personal (no maneja)'];
+
+    /** Nóminas propias para la seguridad social de los puertos. Vacío = de otra empresa. */
+    public const PAYROLLS = ['vidrios_jyp' => 'VIDRIOS JYP SAS', 'pablo_rojas' => 'PABLO ANDRES ROJAS'];
+
     protected $fillable = [
         'name',
+        'kind',
+        'payroll',
         'identity',
+        'identity_document_path',
         'phone',
         'photo_path',
         'vehicle_plate',
@@ -64,9 +73,27 @@ class Driver extends Model
     public function scopeActiveWithValidSocialSecurity($query)
     {
         return $query->where('active', true)
+            ->vehicles()
             ->where(function ($q) {
                 $q->whereNull('social_security_date')
                     ->orWhere('social_security_date', '>=', Carbon::today()->toDateString());
             });
+    }
+    /** Solo quienes manejan: el personal de nómina no sale en los selectores de conductor. */
+    public function scopeVehicles($query)
+    {
+        return $query->where(function ($q) {
+            $q->where('kind', 'conductor')->orWhereNull('kind');
+        });
+    }
+
+    public function isPersonal(): bool
+    {
+        return $this->kind === 'personal';
+    }
+
+    public function getPayrollLabelAttribute(): ?string
+    {
+        return self::PAYROLLS[$this->payroll] ?? null;
     }
 }

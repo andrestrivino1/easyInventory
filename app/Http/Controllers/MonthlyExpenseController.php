@@ -21,7 +21,7 @@ class MonthlyExpenseController extends Controller
      */
     public function index(Request $request)
     {
-        $drivers = Driver::where('active', 1)->orderBy('name')->get(['id', 'name', 'vehicle_plate']);
+        $drivers = Driver::vehicles()->where('active', 1)->orderBy('name')->get(['id', 'name', 'vehicle_plate']);
 
         $groups = MonthlyExpense::query()
             ->selectRaw('driver_id, vehicle_plate, anio, COUNT(*) as meses, '

@@ -148,6 +148,15 @@ Route::middleware(['auth'])->group(function () {
 Route::resource('salidas', App\Http\Controllers\SalidaController::class);
 Route::resource('users', \App\Http\Controllers\UserController::class);
 // Rutas específicas deben ir ANTES de la ruta resource para evitar conflictos
+// Seguridad social a los puertos: un correo por nómina con Excel, cédulas y planillas (29-nov).
+Route::middleware(['auth'])->group(function () {
+    Route::get('drivers/seguridad-social', [App\Http\Controllers\SocialSecurityMailController::class, 'create'])->name('drivers.social-security');
+    Route::get('drivers/seguridad-social/excel', [App\Http\Controllers\SocialSecurityMailController::class, 'excel'])->name('drivers.social-security.excel');
+    Route::post('drivers/seguridad-social/enviar', [App\Http\Controllers\SocialSecurityMailController::class, 'send'])->name('drivers.social-security.send');
+    Route::post('drivers/seguridad-social/destinatarios', [App\Http\Controllers\SocialSecurityMailController::class, 'addRecipient'])->name('drivers.social-security.recipients.store');
+    Route::delete('drivers/seguridad-social/destinatarios/{recipient}', [App\Http\Controllers\SocialSecurityMailController::class, 'removeRecipient'])->name('drivers.social-security.recipients.destroy');
+    Route::get('drivers/{driver}/cedula', [App\Http\Controllers\DriverController::class, 'viewIdentityDocument'])->name('drivers.identity-document');
+});
 Route::get('drivers/{driver}/social-security-pdf', [App\Http\Controllers\DriverController::class, 'viewSocialSecurityPdf'])->name('drivers.social-security-pdf');
 Route::get('drivers/{driver}/photo', [App\Http\Controllers\DriverController::class, 'viewPhoto'])->name('drivers.photo');
 Route::get('drivers/{driver}/vehicle-photo', [App\Http\Controllers\DriverController::class, 'viewVehiclePhoto'])->name('drivers.vehicle-photo');

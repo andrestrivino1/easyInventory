@@ -43,7 +43,7 @@ class UserController extends Controller
             return redirect()->route('users.index')->with('error', 'Solo los administradores pueden crear usuarios.');
         }
         $almacenes = Warehouse::orderBy('nombre')->get();
-        $drivers = Driver::where('active', 1)->orderBy('name')->get(['id', 'name', 'vehicle_plate']);
+        $drivers = Driver::vehicles()->where('active', 1)->orderBy('name')->get(['id', 'name', 'vehicle_plate']);
         return view('users.create', ['almacenes' => $almacenes, 'drivers' => $drivers]);
     }
 
@@ -149,7 +149,7 @@ class UserController extends Controller
     {
         $usuario = User::with('almacenes', 'assignedDrivers')->findOrFail($id);
         $almacenes = Warehouse::orderBy('nombre')->get();
-        $drivers = Driver::where('active', 1)->orderBy('name')->get(['id', 'name', 'vehicle_plate']);
+        $drivers = Driver::vehicles()->where('active', 1)->orderBy('name')->get(['id', 'name', 'vehicle_plate']);
         $assignedDriverIds = $usuario->assignedDrivers->pluck('id')->all();
         return view('users.edit', compact('usuario', 'almacenes', 'drivers', 'assignedDriverIds'));
     }
