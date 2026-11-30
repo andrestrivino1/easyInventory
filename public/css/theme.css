@@ -506,3 +506,59 @@ html[data-theme="claro"] .sidebar-menu .nav-link.active i { color: var(--ei-prim
 .content-area .alert-info { background: var(--ei-primary-soft) !important; color: var(--ei-primary) !important; border-color: transparent !important; }
 .content-area .btn-outline-warning { background: var(--ei-surface) !important; color: var(--ei-primary) !important; border-color: var(--ei-border-strong) !important; }
 .content-area .btn-outline-warning:hover { background: var(--ei-primary-soft) !important; border-color: var(--ei-primary) !important; }
+
+/* =========================================================
+   Botón "Volver" de la barra superior (30-nov)
+   ========================================================= */
+.ei-back-btn {
+    display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+    margin-right: 14px; padding: 6px 14px; min-height: 34px;
+    border: 1px solid var(--ei-primary); border-radius: 8px;
+    background: var(--ei-primary-soft); color: var(--ei-primary);
+    font-weight: 600; font-size: 14px; cursor: pointer; transition: background .15s, color .15s;
+}
+.ei-back-btn i { color: inherit !important; font-size: 16px; }
+.ei-back-btn:hover, .ei-back-btn:focus-visible { background: var(--ei-primary); color: #fff; outline: none; }
+/* Con el menú oculto, el botón del menú ocupa la esquina: el Volver se corre a su lado. */
+@media (max-width: 991px) { .main-header .ei-back-btn { margin-left: 44px; } }
+@media (max-width: 600px) {
+    .ei-back-btn span { display: none; }
+    .main-header .page-title { display: none; }
+}
+
+/* =========================================================
+   Laptops (30-nov): Pablo tenía que alejar el zoom para ver las tablas.
+   Hasta 1440 px las tablas se compactan para caber sin desplazarse de lado.
+   ========================================================= */
+@media (max-width: 1440px) {
+    .ei-table thead th, .ei-table tbody td { padding: 9px 10px; }
+    .ei-table tbody td { font-size: 13px; }
+    .ei-table thead th { font-size: 11.5px; }
+    .ei-table .ei-actions { gap: 4px; }
+    .ei-table .ei-actions .ei-btn { padding: 4px 9px; font-size: 12.5px; min-height: 30px; }
+    .ei-table .ei-badge { font-size: 11px; padding: 2px 7px; }
+    .ei-table td.ei-wide-cell { min-width: 150px !important; }
+}
+@media (max-width: 1200px) {
+    .ei-table thead th, .ei-table tbody td { padding: 8px 8px; }
+    .ei-page { padding-left: 10px; padding-right: 10px; }
+}
+@media (max-width: 1440px) {
+    /* Fechas del ITR: botones de editar/historial más pequeños. */
+    .ei-table .date-display + .ei-icon-btn, .ei-table .date-display ~ .ei-icon-btn { width: 24px !important; height: 24px !important; }
+}
+
+/* Menú lateral (30-nov): en pantallas de poca altura (portátiles) los últimos ítems
+   quedaban por debajo del borde y solo se veían alejando el zoom. */
+.main-sidebar { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+.main-sidebar::-webkit-scrollbar { width: 6px; }
+.main-sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 3px; }
+.main-sidebar .sidebar-menu { padding-bottom: 16px; }
+@media (max-height: 900px) {
+    .sidebar-menu .nav-link { padding-top: 6px !important; padding-bottom: 6px !important; }
+    .sidebar-menu li { margin-bottom: 1px; }
+    .sidebar-logo { padding-top: 10px !important; padding-bottom: 4px !important; }
+}
+@media (max-height: 760px) {
+    .sidebar-menu .nav-link { padding-top: 4px !important; padding-bottom: 4px !important; font-size: 13px; }
+}

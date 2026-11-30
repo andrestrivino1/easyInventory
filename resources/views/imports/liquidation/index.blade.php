@@ -38,7 +38,7 @@
                             <td>{{ $import->user->nombre_completo ?? $import->user->email ?? '—' }}</td>
                             <td class="ei-num">{{ rtrim(rtrim(number_format($equivalent, 2, ',', '.'), '0'), ',') }}</td>
                             <td class="ei-nowrap">{{ $import->arrival_date ? \Carbon\Carbon::parse($import->arrival_date)->format('d/m/Y') : '—' }}</td>
-                            <td style="min-width:440px;">
+                            <td style="min-width:300px;">
                                 @if(!$hasItems)
                                     <div class="ei-actions" style="justify-content:space-between;">
                                         <span class="ei-badge ei-badge-neutral">Faltan referencias</span>
@@ -55,7 +55,7 @@
                                             $total = data_get($liquidation, 'calculated_snapshot.result.totals.total');
                                             $divider = $loop->last ? '' : 'border-bottom:1px dashed var(--ei-border);';
                                         @endphp
-                                        <div class="ei-actions" style="justify-content:space-between; padding:4px 0; {{ $divider }}">
+                                        <div class="ei-actions" style="justify-content:space-between; flex-wrap:wrap; padding:4px 0; {{ $divider }}">
                                             <div>
                                                 <span style="font-weight:600;">{{ \App\Models\ImportLiquidation::titleFor($number, $liquidation->subheading ?? null) }}</span>
                                                 @if($status === 'liquidada')

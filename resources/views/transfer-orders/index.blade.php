@@ -95,7 +95,7 @@
                                 <div class="ei-cell-main">{{ $transfer->order_number }}</div>
                                 <div class="ei-cell-sub">{{ $transfer->date->setTimezone(config('app.timezone'))->format('d/m/Y H:i') }}</div>
                             </td>
-                            <td style="min-width:200px;">
+                            <td class="ei-wide-cell" style="min-width:200px;">
                                 <div>{{ $transfer->from->nombre ?? '—' }}</div>
                                 <div class="ei-cell-sub"><i class="bi bi-arrow-down"></i> {{ $transfer->to->nombre ?? '—' }}</div>
                             </td>

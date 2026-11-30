@@ -42,6 +42,7 @@
     .imp-containers-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 20px; }
     .imp-credit-inline { display: none; margin-top: 6px; }
     #imports-table { min-width: 860px; } /* si no cabe, se desplaza hacia el lado en vez de aplastarse */
+    @media (max-width: 1200px) { #imports-table { min-width: 760px; } #imports-table td { max-width: 200px; } }
     #imports-table .ei-actions { flex-wrap: nowrap; }
     /* Laptops: el crédito entra en la columna Estado y los botones quedan solo con ícono. */
     @media (max-width: 1440px) {

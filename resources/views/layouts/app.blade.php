@@ -113,6 +113,10 @@
         </ul>
     </aside>
     <header class="main-header">
+        {{-- Volver: visible en todas las pantallas menos en el inicio (30-nov). --}}
+        @unless(request()->routeIs('home', 'dashboard'))
+            <button type="button" class="ei-back-btn" id="ei-back-btn" data-home="{{ url('/home') }}" title="Volver a la pantalla anterior"><i class="bi bi-arrow-left"></i> <span>Volver</span></button>
+        @endunless
         <span class="page-title">{{ __('common.panel_inventario') }}</span>
         <div style="display: flex; align-items: center; gap: 20px; margin-left: auto;">
             @include('partials.mail-bell')
@@ -186,6 +190,17 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     @yield('scripts')
     @include('partials.scripts.confirm-delete')
+    <script>
+        // Volver: a la pantalla anterior del sistema; si se entró directo (enlace, pestaña nueva), al inicio.
+        (function () {
+            var btn = document.getElementById('ei-back-btn');
+            if (!btn) return;
+            btn.addEventListener('click', function () {
+                var sameSite = document.referrer && document.referrer.indexOf(location.origin) === 0;
+                if (sameSite && history.length > 1) { history.back(); } else { location.href = btn.dataset.home; }
+            });
+        })();
+    </script>
     @include('partials.scripts.table-filter')
     @include('partials.scripts.session-manager')
     @include('partials.scripts.language-selector')

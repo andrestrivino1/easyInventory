@@ -119,7 +119,7 @@
                                 <a href="{{ route('liquidaciones.show', $liq) }}" class="ei-cell-main" style="text-decoration:none;">{{ $liq->vehicle_plate }}</a>
                                 <div><span class="ei-badge ei-badge-{{ $estadoTone }}">{{ $estadoLabel }}</span></div>
                             </td>
-                            <td style="min-width:200px;">
+                            <td class="ei-wide-cell" style="min-width:200px;">
                                 <div>{{ $liq->route->name ?? '—' }}</div>
                                 <div class="ei-cell-sub">{{ $liq->transportadora }}</div>
                             </td>
