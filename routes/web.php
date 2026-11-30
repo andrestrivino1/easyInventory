@@ -70,6 +70,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('import-liquidations', [$liquidation, 'index'])->name('import-liquidations.index');
     // {number}: liquidación de la subpartida (1 por defecto).
     Route::post('imports/{id}/liquidacion/{number}/actualizar', [$liquidation, 'refresh'])->where('number', '[1-9]')->name('import-liquidations.refresh');
+    Route::post('imports/{id}/liquidacion/{number}/confirmar', [$liquidation, 'confirm'])->where('number', '[1-9]')->name('import-liquidations.confirm');
+    // Reabrir pide la contraseña: se limitan los intentos.
+    Route::post('imports/{id}/liquidacion/{number}/reabrir', [$liquidation, 'reopen'])->where('number', '[1-9]')->middleware('throttle:5,1')->name('import-liquidations.reopen');
     Route::get('imports/{id}/liquidacion/pdf/{number?}', [$liquidation, 'pdf'])->where('number', '[1-9]')->name('import-liquidations.pdf');
     Route::get('imports/{id}/liquidacion/{number?}', [$liquidation, 'edit'])->where('number', '[1-9]')->name('import-liquidations.edit');
     Route::put('imports/{id}/liquidacion/{number?}', [$liquidation, 'update'])->where('number', '[1-9]')->name('import-liquidations.update');

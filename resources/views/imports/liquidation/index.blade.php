@@ -59,18 +59,32 @@
                                             <div>
                                                 <span style="font-weight:600;">{{ \App\Models\ImportLiquidation::titleFor($number, $liquidation->subheading ?? null) }}</span>
                                                 @if($status === 'liquidada')
-                                                    <span class="ei-badge ei-badge-success">Liquidada</span>
+                                                    <span class="ei-badge ei-badge-success"><i class="bi bi-lock-fill"></i> Liquidada</span>
+                                                @elseif($status === 'preliquidada')
+                                                    <span class="ei-badge ei-badge-warning">Pre-liquidada</span>
                                                 @elseif($status === 'cambio')
                                                     <span class="ei-badge ei-badge-warning">Cambió desde la última liquidación</span>
                                                 @else
                                                     <span class="ei-badge ei-badge-info">Sin liquidar</span>
                                                 @endif
                                                 @if($liquidation && $liquidation->calculated_at)
-                                                    <div class="ei-cell-sub">Guardada {{ $liquidation->calculated_at->format('d/m/Y') }} · Total {{ $total ? '$ ' . number_format($total, 0, ',', '.') : '—' }}</div>
+                                                    <div class="ei-cell-sub">
+                                                        Guardada {{ $liquidation->calculated_at->format('d/m/Y') }} · Total {{ $total ? '$ ' . number_format($total, 0, ',', '.') : '—' }}
+                                                        @if($liquidation->isConfirmed()) · Confirmada {{ $liquidation->confirmed_at->format('d/m/Y') }}@endif
+                                                    </div>
                                                 @endif
                                             </div>
                                             <div class="ei-actions">
-                                                <a class="ei-btn {{ $status === 'liquidada' ? 'ei-btn-secondary' : 'ei-btn-primary' }} ei-btn-sm" href="{{ route('import-liquidations.edit', [$import->id, $number]) }}">
+                                                @if(Auth::user()->rol === 'admin' && $status === 'preliquidada')
+                                                    {{-- Pre-liquidada → Liquidada: con los valores y gastos reales. --}}
+                                                    <form method="POST" action="{{ route('import-liquidations.confirm', [$import->id, $number]) }}" class="ei-confirm-delete" style="margin:0;"
+                                                        data-name="{{ $import->do_code }} · {{ \App\Models\ImportLiquidation::titleFor($number) }}" data-action="Confirmar" data-tone="success"
+                                                        data-message="Queda liquidada con los valores actuales y bloqueada. Para editarla después hay que reabrirla con su contraseña.">
+                                                        @csrf
+                                                        <button type="submit" class="ei-btn ei-btn-success ei-btn-sm" title="Confirmar liquidación"><i class="bi bi-check2-circle"></i> Confirmar</button>
+                                                    </form>
+                                                @endif
+                                                <a class="ei-btn {{ in_array($status, ['liquidada', 'preliquidada'], true) ? 'ei-btn-secondary' : 'ei-btn-primary' }} ei-btn-sm" href="{{ route('import-liquidations.edit', [$import->id, $number]) }}">
                                                     {{ Auth::user()->rol === 'admin' ? ($status === 'pendiente' ? 'Liquidar' : 'Abrir') : 'Ver' }}
                                                 </a>
                                                 @if($status !== 'pendiente')

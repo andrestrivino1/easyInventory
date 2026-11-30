@@ -34,7 +34,7 @@
                 <strong style="font-size:13px;">VIDRIOS JYP SAS</strong><br>NIT 901.701.161-4
             @endif
         </td>
-        <th colspan="4" style="text-align:center; font-size:12px;">FORMATO LIQUIDACION IMPORTACION<br><span style="font-size:10px;">{{ mb_strtoupper($liquidation->title) }}</span></th>
+        <th colspan="4" style="text-align:center; font-size:12px;">{{ ($preliminary ?? false) ? 'FORMATO PRE-LIQUIDACIÓN IMPORTACIÓN' : 'FORMATO LIQUIDACION IMPORTACION' }}<br><span style="font-size:10px;">{{ mb_strtoupper($liquidation->title) }}</span></th>
     </tr>
     <tr>
         <td>BODEGA<br><strong>{{ $import->reception_yard ?: ($liquidation->warehouse_label ?: '-') }}</strong></td>
@@ -44,6 +44,9 @@
     </tr>
 </table>
 
+@if($preliminary ?? false)
+    <p style="color:#b45309; font-weight:bold;">PRE-LIQUIDACIÓN: valores preliminares, pendientes de confirmar con los precios y gastos reales.</p>
+@endif
 @if($changed)
     <p style="color:#b00;">La importación cambió desde la última liquidación guardada; los valores usan las cantidades actuales.</p>
 @endif

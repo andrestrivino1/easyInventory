@@ -66,6 +66,10 @@ class ImportLiquidationTest extends TestCase
         $this->assertEqualsWithDelta(8070, $first['freight'], 0.001);
         $this->assertSame(52886, (int) round($first['national_per_sheet']));
         $this->assertSame(13450.0, $container->fresh()->freight_usd);
+        // 30-nov: guardar la deja pre-liquidada; confirmar la deja liquidada.
+        $this->assertSame('preliquidada', ImportLiquidation::statusFor($import->fresh()->load('containers.items', 'liquidations')));
+        $this->actingAs($admin)->get(route('import-liquidations.index'))->assertOk()->assertSee('Pre-liquidada');
+        $this->actingAs($admin)->post(route('import-liquidations.confirm', [$import->id, 1]))->assertSessionHas('success');
         $this->assertSame('liquidada', ImportLiquidation::statusFor($import->fresh()->load('containers.items', 'liquidations')));
 
         $this->actingAs($admin)->get(route('import-liquidations.index'))->assertOk()->assertSee('Liquidada');
@@ -75,7 +79,7 @@ class ImportLiquidationTest extends TestCase
 
         $items[0]->update(['boxes' => 7]);
         $this->actingAs($admin)->get(route('import-liquidations.edit', $import->id))
-            ->assertSee('La importación cambió desde la última liquidación');
+            ->assertSee('la importación cambió después de confirmarla');
     }
 
     /** @test */

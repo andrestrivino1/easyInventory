@@ -194,7 +194,9 @@
                             <div class="imp-credit-inline">@include('imports.partials.credit-info')</div>
                         @endif
                         @if($showLiquidation && $liquidationStatus === 'liquidada')
-                            <div class="ei-cell-sub" style="margin-top:4px; color:var(--ei-success);"><i class="bi bi-calculator"></i> Liquidada</div>
+                            <div class="ei-cell-sub" style="margin-top:4px; color:var(--ei-success);"><i class="bi bi-lock-fill"></i> Liquidada</div>
+                        @elseif($showLiquidation && $liquidationStatus === 'preliquidada')
+                            <div class="ei-cell-sub" style="margin-top:4px; color:var(--ei-warning);"><i class="bi bi-calculator"></i> Pre-liquidada</div>
                         @elseif($showLiquidation && $liquidationStatus === 'cambio')
                             <div class="ei-cell-sub" style="margin-top:4px; color:var(--ei-warning);"><i class="bi bi-exclamation-triangle"></i> Liquidación desactualizada</div>
                         @endif
@@ -215,7 +217,7 @@
                         <div class="ei-actions">
                             @switch($primary)
                                 @case('liquidate')
-                                    <a href="{{ route('import-liquidations.edit', [$import->id, $firstPendingLiquidation]) }}" class="ei-btn ei-btn-primary ei-btn-sm" title="Liquidación de la importación"><i class="bi bi-calculator"></i> <span class="imp-btn-text">{{ $liquidationStatus === 'cambio' ? 'Revisar liquidación' : 'Liquidar' }}</span></a>
+                                    <a href="{{ route('import-liquidations.edit', [$import->id, $firstPendingLiquidation]) }}" class="ei-btn ei-btn-primary ei-btn-sm" title="Liquidación de la importación"><i class="bi bi-calculator"></i> <span class="imp-btn-text">{{ $liquidationStatus === 'cambio' ? 'Revisar liquidación' : ($liquidationStatus === 'preliquidada' ? 'Pre-liquidada' : 'Liquidar') }}</span></a>
                                     @break
                                 @case('view-liquidation')
                                     <a href="{{ route('import-liquidations.edit', $import->id) }}" class="ei-btn ei-btn-secondary ei-btn-sm" title="Ver liquidación"><i class="bi bi-calculator"></i> <span class="imp-btn-text">Liquidación</span></a>

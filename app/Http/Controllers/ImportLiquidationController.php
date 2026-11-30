@@ -9,6 +9,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
 /**
@@ -63,7 +64,9 @@ class ImportLiquidationController extends Controller
             'rows' => ImportLiquidation::containersFor($import, $number),
             'result' => $this->calculator->calculate($liquidation->calculatorInput($import)),
             'changed' => ImportLiquidation::statusFor($import, $number) === 'cambio',
-            'readOnly' => Auth::user()->rol !== 'admin',
+            'status' => ImportLiquidation::statusFor($import, $number),
+            // Confirmada: bloqueada hasta reabrirla con la contraseña.
+            'readOnly' => Auth::user()->rol !== 'admin' || $liquidation->isConfirmed(),
         ]);
     }
 
@@ -73,6 +76,10 @@ class ImportLiquidationController extends Controller
 
         if (! $import) {
             return $this->noItems($id);
+        }
+
+        if ($blocked = $this->blockedIfConfirmed($import, $number)) {
+            return $blocked;
         }
 
         $rows = ImportLiquidation::containersFor($import, $number);
@@ -143,7 +150,7 @@ class ImportLiquidationController extends Controller
         });
 
         return redirect()->route('import-liquidations.edit', [$import->id, $number])
-            ->with('success', ImportLiquidation::titleFor($number) . ' guardada.');
+            ->with('success', ImportLiquidation::titleFor($number) . ' guardada como pre-liquidada. Cuando tenga los valores y gastos reales, confírmela.');
     }
 
     /**
@@ -205,12 +212,96 @@ class ImportLiquidationController extends Controller
             return $this->noItems($id);
         }
 
+        if ($blocked = $this->blockedIfConfirmed($import, $number)) {
+            return $blocked;
+        }
+
         $result = app(\App\Services\ImportLiquidationSync::class)->sync($import);
         $message = 'Liquidación actualizada con los datos actuales de la importación'
             . ($result['meters'] ? " ({$result['meters']} referencia(s) con metros corregidos)" : '')
             . ($result['created'] ? " y {$result['created']} liquidación(es) nueva(s)" : '') . '.';
 
         return redirect()->route('import-liquidations.edit', [$import->id, $number])->with('success', $message);
+    }
+
+    /** "Confirmar": la pre-liquidación pasa a liquidada con los valores reales y queda bloqueada. */
+    public function confirm($id, $number = 1)
+    {
+        [$import, $number] = $this->load($id, $number);
+        $liquidation = $import ? $import->liquidationFor($number) : null;
+        $back = redirect()->route('import-liquidations.edit', [$id, $number]);
+
+        if (! $liquidation || ! $liquidation->calculated_at) {
+            return $back->with('error', 'Primero guarde la liquidación.');
+        }
+        if ($liquidation->isConfirmed()) {
+            return $back->with('success', 'La liquidación ya estaba confirmada.');
+        }
+        if (ImportLiquidation::statusFor($import, $number) === 'cambio') {
+            return $back->with('error', 'La importación cambió desde que se guardó: revise los valores y guarde de nuevo antes de confirmar.');
+        }
+
+        DB::transaction(function () use ($liquidation) {
+            $liquidation->update(['confirmed_at' => now(), 'confirmed_by_user_id' => Auth::id()]);
+            $liquidation->events()->create([
+                'user_id' => Auth::id(),
+                'action' => 'confirmar',
+                'total' => data_get($liquidation->calculated_snapshot, 'result.totals.total'),
+            ]);
+        });
+
+        return redirect()->back(302, [], route('import-liquidations.edit', [$id, $number]))
+            ->with('success', "{$import->do_code} · " . ImportLiquidation::titleFor($number) . ' confirmada: queda liquidada.');
+    }
+
+    /**
+     * Reabrir una liquidación confirmada para editarla: pide la contraseña del
+     * usuario y el motivo, y vuelve a pre-liquidada (hay que confirmarla otra vez).
+     */
+    public function reopen(Request $request, $id, $number = 1)
+    {
+        [$import, $number] = $this->load($id, $number);
+        $liquidation = $import ? $import->liquidationFor($number) : null;
+        abort_unless($liquidation, 404);
+
+        $data = $request->validate([
+            'password' => 'required|string',
+            'reason' => 'required|string|min:5|max:1000',
+        ], [
+            'password.required' => 'Escriba su contraseña para reabrir la liquidación.',
+            'reason.required' => 'Escriba el motivo (por ejemplo: cambió el valor de la agencia).',
+            'reason.min' => 'El motivo es muy corto.',
+        ]);
+
+        if (! Hash::check($data['password'], Auth::user()->password)) {
+            return back()->withErrors(['password' => 'La contraseña no es correcta.']);
+        }
+
+        if ($liquidation->isConfirmed()) {
+            DB::transaction(function () use ($liquidation, $data) {
+                $liquidation->events()->create([
+                    'user_id' => Auth::id(),
+                    'action' => 'reabrir',
+                    'reason' => $data['reason'],
+                    'total' => data_get($liquidation->calculated_snapshot, 'result.totals.total'),
+                ]);
+                $liquidation->update(['confirmed_at' => null, 'confirmed_by_user_id' => null]);
+            });
+        }
+
+        return redirect()->route('import-liquidations.edit', [$import->id, $number])
+            ->with('success', 'Liquidación reabierta: quedó pre-liquidada. Haga los cambios, guárdela y confírmela de nuevo.');
+    }
+
+    /** Una liquidación confirmada no se guarda ni se actualiza hasta reabrirla. */
+    private function blockedIfConfirmed(Import $import, int $number)
+    {
+        $liquidation = $import->liquidationFor($number);
+
+        return $liquidation && $liquidation->isConfirmed()
+            ? redirect()->route('import-liquidations.edit', [$import->id, $number])
+                ->with('error', 'Esta liquidación está confirmada. Para cambiarla, use "Reabrir para editar".')
+            : null;
     }
 
     public function pdf($id, $number = 1)
@@ -304,6 +395,7 @@ class ImportLiquidationController extends Controller
             'rows' => ImportLiquidation::containersFor($import, $number),
             'result' => $calculator->calculate($liquidation->calculatorInput($import)),
             'changed' => ImportLiquidation::statusFor($import, $number) === 'cambio',
+            'preliminary' => ! $liquidation->isConfirmed(),
         ])
             ->setPaper('letter', 'landscape')
             ->output();

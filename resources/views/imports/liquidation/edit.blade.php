@@ -27,7 +27,9 @@
 <div class="container-fluid" style="padding-top:24px; padding-bottom:40px;">
     @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
-    @if($changed)<div class="alert alert-warning">La importación cambió desde la última liquidación. Revise los valores y guarde de nuevo.</div>@endif
+    @if(session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
+    @if($changed && !$liquidation->isConfirmed())<div class="alert alert-warning">La importación cambió desde la última liquidación. Revise los valores y guarde de nuevo.</div>@endif
+    @include('imports.liquidation.partials.confirmation')
     <div class="alert alert-warning" id="liq-missing" @if(!$result['missing_quantities']) style="display:none" @endif>
         Faltan cantidades (cajas o láminas) en algún contenedor o referencia: no se puede calcular todo.
     </div>
@@ -203,7 +205,7 @@
                     @endif
                 @endif
                 @unless($readOnly)
-                    <button type="submit" class="btn btn-primary">Guardar {{ mb_strtolower(\App\Models\ImportLiquidation::titleFor($number)) }}</button>
+                    <button type="submit" class="btn btn-primary">Guardar {{ mb_strtolower(\App\Models\ImportLiquidation::titleFor($number)) }} (pre-liquidada)</button>
                 @endunless
             </div>
         </div>

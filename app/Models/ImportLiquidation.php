@@ -47,6 +47,8 @@ class ImportLiquidation extends Model
         'notes',
         'calculated_snapshot',
         'calculated_at',
+        'confirmed_at',
+        'confirmed_by_user_id',
     ];
 
     protected $casts = [
@@ -65,11 +67,28 @@ class ImportLiquidation extends Model
         'other_costs' => 'float',
         'calculated_snapshot' => 'array',
         'calculated_at' => 'datetime',
+        'confirmed_at' => 'datetime',
     ];
 
     public function import()
     {
         return $this->belongsTo(Import::class);
+    }
+
+    public function confirmedBy()
+    {
+        return $this->belongsTo(User::class, 'confirmed_by_user_id');
+    }
+
+    public function events()
+    {
+        return $this->hasMany(ImportLiquidationEvent::class)->latest('id');
+    }
+
+    /** Confirmada = liquidada con valores reales; queda bloqueada hasta reabrirla. */
+    public function isConfirmed(): bool
+    {
+        return $this->confirmed_at !== null;
     }
 
     public function attachments()
@@ -161,7 +180,10 @@ class ImportLiquidation extends Model
         ])->values()->all()));
     }
 
-    /** 'pendiente' | 'liquidada' | 'cambio' de una liquidación. */
+    /**
+     * 'pendiente' (sin guardar) | 'preliquidada' (guardada, sin confirmar) |
+     * 'liquidada' (confirmada) | 'cambio' (la importación cambió desde que se guardó).
+     */
     public static function statusFor(Import $import, int $number = 1): string
     {
         $liquidation = $import->liquidationFor($number);
@@ -172,8 +194,10 @@ class ImportLiquidation extends Model
 
         $saved = $liquidation->calculated_snapshot['signature'] ?? null;
 
+        $current = $liquidation->isConfirmed() ? 'liquidada' : 'preliquidada';
+
         if ($saved === self::signature($import, $number)) {
-            return 'liquidada';
+            return $current;
         }
 
         // Guardadas antes de las subpartidas y el medio contenedor: siguen al día
@@ -183,7 +207,7 @@ class ImportLiquidation extends Model
             && $import->containers->every(fn ($c) => (float) ($c->fraction ?: 1) === 1.0)
             && $import->containers->flatMap->items->every(fn ($i) => ((int) $i->liquidation_number ?: 1) === 1);
 
-        return $unchangedLegacy ? 'liquidada' : 'cambio';
+        return $unchangedLegacy ? $current : 'cambio';
     }
 
     /** Huella con la que se guardaban las liquidaciones antes de la segunda revisión. */
@@ -197,12 +221,12 @@ class ImportLiquidation extends Model
         ])->values()->all()));
     }
 
-    /** Estado de la importación: el peor de sus liquidaciones (cambio > pendiente > liquidada). */
+    /** Estado de la importación: el peor de sus liquidaciones (cambio > pendiente > preliquidada > liquidada). */
     public static function importStatus(Import $import): string
     {
         $statuses = array_map(fn ($n) => self::statusFor($import, $n), $import->liquidationNumbers());
 
-        foreach (['cambio', 'pendiente'] as $status) {
+        foreach (['cambio', 'pendiente', 'preliquidada'] as $status) {
             if (in_array($status, $statuses, true)) {
                 return $status;
             }
