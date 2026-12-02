@@ -11,6 +11,7 @@ class ImportLiquidationAttachment extends Model
     public const CONCEPTS = [
         'declaracion' => 'Declaración de importación (impuestos)',
         'puerto' => 'Puerto',
+        'naviera' => 'Naviera',
         'agencia' => 'Agencia de aduanas',
         'destino' => 'Gastos de destino',
         'bodega' => 'Bodega',
