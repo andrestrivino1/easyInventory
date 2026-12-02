@@ -27,7 +27,7 @@
 <label for="identity_document">Copia de la cédula <span style="font-weight:400; color:#6b7280;">(PDF o foto, hasta 5 MB)</span></label>
 @if($driver && $driver->identity_document_path)
     <div style="display:flex; gap:14px; align-items:center; margin:-4px 0 8px; font-size:13px;">
-        <a href="{{ route('drivers.identity-document', $driver) }}" target="_blank">Ver cédula actual</a>
+        <a href="{{ route('drivers.identity-document', [$driver, 'v' => substr(md5((string) $driver->identity_document_path), 0, 8)]) }}" target="_blank">Ver cédula actual</a>
         <label style="display:flex; align-items:center; gap:6px; font-weight:400; margin:0;">
             <input type="checkbox" name="remove_identity_document" value="1" style="width:auto; margin:0;"> Quitar
         </label>

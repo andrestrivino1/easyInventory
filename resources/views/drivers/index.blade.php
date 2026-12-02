@@ -86,7 +86,7 @@
                                         · {{ $securityDate->format('d/m/Y') }}
                                     </span>
                                     @if($driver->social_security_pdf)
-                                        <a href="{{ route('drivers.social-security-pdf', $driver) }}" target="_blank" class="ei-icon-btn" title="Ver PDF de seguridad social" style="margin-left:4px;"><i class="bi bi-file-earmark-pdf"></i></a>
+                                        <a href="{{ route('drivers.social-security-pdf', [$driver, 'v' => substr(md5((string) $driver->social_security_pdf), 0, 8)]) }}" target="_blank" class="ei-icon-btn" title="Ver PDF de seguridad social" style="margin-left:4px;"><i class="bi bi-file-earmark-pdf"></i></a>
                                     @endif
                                 @else
                                     <span class="ei-badge ei-badge-neutral">Sin registrar</span>

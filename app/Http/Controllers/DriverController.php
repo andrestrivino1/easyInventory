@@ -169,8 +169,10 @@ class DriverController extends Controller
         }
 
         $mimeType = Storage::disk('public')->mimeType($driver->social_security_pdf);
+        // Sin caché: al subir la planilla del mes, "Ver" debe mostrar la nueva, no la que guardó el navegador.
         return response()->file($fullPath, [
             'Content-Type' => $mimeType,
+            'Cache-Control' => 'no-store, max-age=0',
         ]);
     }
 
@@ -180,7 +182,7 @@ class DriverController extends Controller
         abort_unless(in_array(\Illuminate\Support\Facades\Auth::user()->rol, ['admin', 'funcionario', 'asistente_contable'], true), 403);
         abort_unless($driver->identity_document_path && Storage::exists($driver->identity_document_path), 404);
 
-        return Storage::response($driver->identity_document_path);
+        return Storage::response($driver->identity_document_path, null, ['Cache-Control' => 'no-store, max-age=0']);
     }
 
     // View driver photo

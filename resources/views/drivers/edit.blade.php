@@ -169,7 +169,7 @@
                 <label for="social_security_pdf">PDF de Seguridad Social</label>
                 @if($driver->social_security_pdf)
                     <div style="margin-bottom: 8px;">
-                        <a href="{{ route('drivers.social-security-pdf', $driver) }}" target="_blank"
+                        <a href="{{ route('drivers.social-security-pdf', [$driver, 'v' => substr(md5((string) $driver->social_security_pdf), 0, 8)]) }}" target="_blank"
                             style="color: var(--ei-primary); text-decoration: underline;">
                             <i class="bi bi-file-pdf"></i> Ver PDF actual
                         </a>

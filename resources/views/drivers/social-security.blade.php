@@ -69,7 +69,7 @@
                                     <td class="ei-nowrap">{{ $w->identity }}</td>
                                     <td class="ei-nowrap">
                                         @if($w->social_security_pdf)
-                                            <a href="{{ route('drivers.social-security-pdf', $w) }}" target="_blank" class="ei-badge ei-badge-{{ $expired ? 'danger' : 'success' }}" style="text-decoration:none;">
+                                            <a href="{{ route('drivers.social-security-pdf', [$w, 'v' => substr(md5((string) $w->social_security_pdf), 0, 8)]) }}" target="_blank" class="ei-badge ei-badge-{{ $expired ? 'danger' : 'success' }}" style="text-decoration:none;">
                                                 <i class="bi bi-file-earmark-pdf"></i> {{ $w->social_security_date ? ($expired ? 'Venció ' : 'Hasta ') . \Carbon\Carbon::parse($w->social_security_date)->format('d/m/Y') : 'Ver' }}
                                             </a>
                                         @else
@@ -78,7 +78,7 @@
                                     </td>
                                     <td>
                                         @if($w->identity_document_path)
-                                            <a href="{{ route('drivers.identity-document', $w) }}" target="_blank" class="ei-badge ei-badge-success" style="text-decoration:none;"><i class="bi bi-person-vcard"></i> Ver</a>
+                                            <a href="{{ route('drivers.identity-document', [$w, 'v' => substr(md5((string) $w->identity_document_path), 0, 8)]) }}" target="_blank" class="ei-badge ei-badge-success" style="text-decoration:none;"><i class="bi bi-person-vcard"></i> Ver</a>
                                         @else
                                             <a href="{{ route('drivers.edit', $w) }}" class="ei-badge ei-badge-warning" style="text-decoration:none;">Falta · subir</a>
                                         @endif
