@@ -155,17 +155,43 @@
             </div>
 
             <div class="col-lg-6">
-                <table>
-                    <thead><tr><th colspan="2">GASTOS DE NACIONALIZACIÓN (COP)</th></tr></thead>
+                @php
+                    // Varias liquidaciones: los gastos del DO se digitan completos y cada una toma su parte.
+                    $split = count($numbers) > 1;
+                    $doEquivalent = \App\Models\ImportLiquidation::doEquivalent($import);
+                    $share = $liquidation->costShare($import);
+                    $eqText = fn ($v) => rtrim(rtrim(number_format($v, 2, ',', '.'), '0'), ',');
+                @endphp
+                <table id="liq-costs-table" data-do-equivalent="{{ $doEquivalent }}">
+                    <thead>
+                        @if($split)
+                            <tr><th>GASTOS DE NACIONALIZACIÓN (COP)</th><th>TOTAL DEL DO</th><th>ESTA LIQUIDACIÓN</th></tr>
+                        @else
+                            <tr><th colspan="2">GASTOS DE NACIONALIZACIÓN (COP)</th></tr>
+                        @endif
+                    </thead>
                     @foreach(\App\Models\ImportLiquidation::COST_FIELDS as $field => $label)
+                        @php $shared = in_array($field, \App\Models\ImportLiquidation::SHARED_COST_FIELDS, true); @endphp
                         <tr>
-                            <td style="width:45%;">{{ $label }}</td>
-                            <td><input type="number" step="0.01" min="0" class="liq-cost" name="{{ $field }}" value="{{ old($field, $liquidation->{$field} ?: null) }}" {{ $disabled }}></td>
+                            <td style="width:{{ $split ? '34' : '45' }}%;">{{ $label }}
+                                @if($split && !$shared)<div><small class="text-muted">Solo de esta subpartida</small></div>@endif
+                            </td>
+                            <td><input type="number" step="0.01" min="0" class="liq-cost {{ $shared ? 'liq-cost-shared' : '' }}" name="{{ $field }}" value="{{ old($field, $liquidation->{$field} ?: null) }}" {{ $disabled }}></td>
+                            @if($split)
+                                <td class="num" data-share-of="{{ $field }}">{{ $cop((float) $liquidation->{$field} * ($shared ? $share : 1)) }}</td>
+                            @endif
                         </tr>
                     @endforeach
-                    <tr><th>TOTAL GASTOS</th><th class="num" id="liq-costs">{{ $cop($result['costs']) }}</th></tr>
-                    <tr><td>Contenedores equivalentes</td><td class="num" id="liq-equivalent">{{ rtrim(rtrim(number_format($result['equivalent_containers'], 2, ',', '.'), '0'), ',') }}</td></tr>
-                    <tr><td>Por contenedor</td><td class="num" id="liq-cost-container">{{ $cop($result['cost_per_container']) }}</td></tr>
+                    @if($split)
+                        <tr><td colspan="3" style="font-size:12px; background:#f8fafc;">
+                            Puerto, destino, bodega, JYP, bancarios, agencia, flete terrestre y otros son <strong>de todo el DO</strong>: se digitan completos, quedan iguales en todas sus liquidaciones y a esta le toca
+                            <strong id="liq-share-text">{{ $eqText($result['equivalent_containers']) }} de {{ $eqText($doEquivalent) }} contenedores ({{ $eqText($share * 100) }} %)</strong>.
+                            Los impuestos son de cada liquidación.
+                        </td></tr>
+                    @endif
+                    <tr><th>TOTAL GASTOS{{ $split ? ' (ESTA LIQUIDACIÓN)' : '' }}</th><th class="num" id="liq-costs" @if($split) colspan="2" @endif>{{ $cop($result['costs']) }}</th></tr>
+                    <tr><td>Contenedores equivalentes</td><td class="num" id="liq-equivalent" @if($split) colspan="2" @endif>{{ $eqText($result['equivalent_containers']) }}</td></tr>
+                    <tr><td>Por contenedor</td><td class="num" id="liq-cost-container" @if($split) colspan="2" @endif>{{ $cop($result['cost_per_container']) }}</td></tr>
                 </table>
             </div>
         </div>
@@ -239,8 +265,9 @@ document.addEventListener('DOMContentLoaded', function () {
         form.querySelectorAll('.liq-freight').forEach(e => e.style.display = usesFreight ? '' : 'none');
         form.querySelectorAll('.liq-insurance').forEach(e => e.style.display = usesInsurance ? '' : 'none');
 
-        let costs = 0;
-        form.querySelectorAll('.liq-cost').forEach(e => costs += num(e));
+        // Impuestos: de esta liquidación. Gastos del DO: se toma la parte de sus contenedores.
+        let ownCosts = 0, sharedCosts = 0;
+        form.querySelectorAll('.liq-cost').forEach(e => e.classList.contains('liq-cost-shared') ? sharedCosts += num(e) : ownCosts += num(e));
 
         const containers = Array.from(form.querySelectorAll('.liq-container'));
         const items = Array.from(form.querySelectorAll('.liq-item'));
@@ -279,6 +306,18 @@ document.addEventListener('DOMContentLoaded', function () {
             return all > 0 ? fraction * Math.min(1, own / all) : fraction;
         });
         const equivalent = shares.reduce((a, b) => a + b, 0);
+        const doEquivalent = Number(document.getElementById('liq-costs-table').dataset.doEquivalent) || 0;
+        const share = doEquivalent > 0 ? Math.min(1, equivalent / doEquivalent) : 1;
+        const costs = ownCosts + sharedCosts * share;
+        form.querySelectorAll('[data-share-of]').forEach(function (cell) {
+            const input = form.querySelector('[name="' + cell.dataset.shareOf + '"]');
+            cell.textContent = cop(num(input) * (input.classList.contains('liq-cost-shared') ? share : 1));
+        });
+        const shareText = document.getElementById('liq-share-text');
+        if (shareText) {
+            const fmt = v => v.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+            shareText.textContent = fmt(equivalent) + ' de ' + fmt(doEquivalent) + ' contenedores (' + fmt(share * 100) + ' %)';
+        }
         const perContainer = equivalent > 0 ? costs / equivalent : 0;
         const totals = { fob: 0, freight: 0, insurance: 0, merchandise: 0, total: 0 };
         let missing = false;

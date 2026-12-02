@@ -105,6 +105,7 @@ class ImportLiquidationController extends Controller
         }
         $data = $request->validate($rules);
         $this->assertAllocationsSurvive($rows, $data['items'] ?? []);
+        $this->assertSharedCostsEditable($import, $number, $data);
 
         DB::transaction(function () use ($import, $number, $rows, $data) {
             // Flete y seguro son del contenedor (compartidos entre liquidaciones) y
@@ -147,10 +148,55 @@ class ImportLiquidationController extends Controller
             ];
             $liquidation->calculated_at = now();
             $liquidation->save();
+
+            $this->shareCostsWithSiblings($import, $liquidation);
         });
 
         return redirect()->route('import-liquidations.edit', [$import->id, $number])
             ->with('success', ImportLiquidation::titleFor($number) . ' guardada como pre-liquidada. Cuando tenga los valores y gastos reales, confírmela.');
+    }
+
+    /** Los gastos del DO no cambian si otra liquidación del DO ya está confirmada. */
+    private function assertSharedCostsEditable(Import $import, int $number, array $data): void
+    {
+        foreach ($import->liquidations as $sibling) {
+            if ((int) $sibling->number === $number || ! $sibling->isConfirmed()) {
+                continue;
+            }
+            foreach (ImportLiquidation::SHARED_COST_FIELDS as $field) {
+                if (abs((float) ($data[$field] ?? 0) - (float) $sibling->{$field}) > 0.001) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        $field => "Los gastos del DO (puerto, agencia, bodega…) son de todas sus liquidaciones y la {$sibling->title} ya está confirmada. Reábrala para poder cambiarlos.",
+                    ]);
+                }
+            }
+        }
+    }
+
+    /**
+     * Los gastos del DO quedan iguales en todas sus liquidaciones; las ya guardadas
+     * se recalculan con su parte (la huella de cantidades se conserva).
+     */
+    private function shareCostsWithSiblings(Import $import, ImportLiquidation $saved): void
+    {
+        $import->load('liquidations');
+
+        foreach ($import->liquidations as $sibling) {
+            if ($sibling->id === $saved->id || $sibling->isConfirmed()) {
+                continue;
+            }
+            foreach (ImportLiquidation::SHARED_COST_FIELDS as $field) {
+                $sibling->{$field} = $saved->{$field};
+            }
+            if ($sibling->calculated_at && $sibling->isDirty(ImportLiquidation::SHARED_COST_FIELDS)) {
+                $input = $sibling->calculatorInput($import);
+                $sibling->calculated_snapshot = array_merge($sibling->calculated_snapshot ?? [], [
+                    'input' => $input,
+                    'result' => $this->calculator->calculate($input),
+                ]);
+            }
+            $sibling->save();
+        }
     }
 
     /**
@@ -432,9 +478,9 @@ class ImportLiquidationController extends Controller
     /** Las siguientes liquidaciones copian de la 1 lo que suele repetirse. */
     private function newLiquidation(Import $import, int $number): ImportLiquidation
     {
-        $first = $import->liquidationFor(1);
+        $first = $import->liquidationFor(1) ?: $import->liquidations->first();
 
-        return new ImportLiquidation([
+        return new ImportLiquidation(ImportLiquidation::sharedCostsFrom($first) + [
             'import_id' => $import->id,
             'number' => $number,
             'incoterm' => $first->incoterm ?? 'FOB',

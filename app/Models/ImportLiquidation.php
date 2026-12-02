@@ -101,9 +101,62 @@ class ImportLiquidation extends Model
         return $this->belongsTo(User::class, 'prepared_by_user_id');
     }
 
+    /**
+     * Gastos del DO (pedido de Pablo, 2-dic): todo menos los impuestos se digita
+     * una vez por DO, queda igual en todas sus liquidaciones y cada una toma la
+     * parte de sus contenedores. Los impuestos son de cada subpartida.
+     */
+    public const SHARED_COST_FIELDS = [
+        'port', 'destination_costs', 'warehouse_cost', 'jyp_cost', 'bank_costs', 'customs_agency', 'land_freight', 'other_costs',
+    ];
+
     public function totalCosts(): float
     {
         return (float) array_sum(array_map(fn ($field) => (float) $this->{$field}, array_keys(self::COST_FIELDS)));
+    }
+
+    /** Los gastos del DO de otra liquidación, para una nueva del mismo DO. */
+    public static function sharedCostsFrom(?self $other): array
+    {
+        return $other ? $other->only(self::SHARED_COST_FIELDS) : [];
+    }
+
+    /** Suma de los gastos del DO (sin impuestos), tal como se digitan. */
+    public function sharedCosts(): float
+    {
+        return (float) array_sum(array_map(fn ($field) => (float) $this->{$field}, self::SHARED_COST_FIELDS));
+    }
+
+    /** Contenedores equivalentes de todo el DO: completo 1, medio 0,5. */
+    public static function doEquivalent(Import $import): float
+    {
+        return (float) $import->containers->sum(fn ($c) => (float) ($c->fraction ?: 1));
+    }
+
+    /** Contenedores equivalentes de una liquidación (las mismas cuentas del calculador). */
+    public static function equivalentFor(Import $import, int $number): float
+    {
+        return (float) self::containersFor($import, $number)->sum(function ($row) {
+            $own = (int) $row['items']->sum('boxes');
+            $all = max($own, (int) $row['container']->total_boxes);
+            $fraction = (float) ($row['container']->fraction ?: 1);
+
+            return $all > 0 ? $fraction * min(1, $own / $all) : $fraction;
+        });
+    }
+
+    /** Parte de los gastos del DO que le toca a esta liquidación (0–1). */
+    public function costShare(Import $import): float
+    {
+        $total = self::doEquivalent($import);
+
+        return $total > 0 ? min(1, self::equivalentFor($import, (int) ($this->number ?: 1)) / $total) : 1.0;
+    }
+
+    /** Gastos de esta liquidación: sus impuestos más su parte de los gastos del DO. */
+    public function costsFor(Import $import): float
+    {
+        return (float) $this->taxes + $this->sharedCosts() * $this->costShare($import);
     }
 
     /** 60.0 => 60 y 60.12 => 60.12: la huella no cambia para los valores enteros de antes. */
@@ -150,7 +203,10 @@ class ImportLiquidation extends Model
             'incoterm' => $this->incoterm ?: 'FOB',
             'trm' => (float) $this->trm,
             'freight_trm' => $this->freight_trm === null ? null : (float) $this->freight_trm,
-            'costs' => $this->totalCosts(),
+            'costs' => $this->costsFor($import),
+            'shared_costs' => $this->sharedCosts(),
+            'cost_share' => $this->costShare($import),
+            'do_equivalent' => self::doEquivalent($import),
             'containers' => self::containersFor($import, (int) ($this->number ?: 1))->map(fn ($row) => [
                 'id' => $row['container']->id,
                 'freight' => (float) $row['container']->freight_usd,
@@ -195,6 +251,13 @@ class ImportLiquidation extends Model
         $saved = $liquidation->calculated_snapshot['signature'] ?? null;
 
         $current = $liquidation->isConfirmed() ? 'liquidada' : 'preliquidada';
+
+        // Los gastos del DO se reparten entre todos sus contenedores: si el DO
+        // ganó o perdió contenedores, el reparto cambió.
+        $savedDo = $liquidation->calculated_snapshot['input']['do_equivalent'] ?? null;
+        if ($savedDo !== null && abs((float) $savedDo - self::doEquivalent($import)) > 0.0001) {
+            return 'cambio';
+        }
 
         if ($saved === self::signature($import, $number)) {
             return $current;

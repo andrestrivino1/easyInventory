@@ -18,7 +18,7 @@ class ImportLiquidationSync
     public function sync(Import $import): array
     {
         $import->load('containers.items.product', 'liquidations');
-        $first = $import->liquidationFor(1);
+        $first = $import->liquidationFor(1) ?: $import->liquidations->first();
         $created = 0;
 
         foreach ($import->liquidationNumbers() as $number) {
@@ -26,8 +26,9 @@ class ImportLiquidationSync
                 continue;
             }
 
-            // Las nuevas copian de la 1 lo que suele repetirse; los gastos quedan en cero.
-            ImportLiquidation::create([
+            // Las nuevas copian de la 1 lo que suele repetirse y los gastos del DO
+            // (puerto, agencia…); los impuestos quedan en cero (son de cada subpartida).
+            ImportLiquidation::create(ImportLiquidation::sharedCostsFrom($first) + [
                 'import_id' => $import->id,
                 'number' => $number,
                 'incoterm' => $first->incoterm ?? 'FOB',

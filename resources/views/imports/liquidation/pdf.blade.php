@@ -105,13 +105,29 @@
         </td>
         <td>
             <table>
-                <tr><th colspan="2">GASTOS DE NACIONALIZACIÓN</th></tr>
+                @php
+                    $split = count($import->liquidationNumbers()) > 1;
+                    $share = $liquidation->costShare($import);
+                    $doEquivalent = \App\Models\ImportLiquidation::doEquivalent($import);
+                    $eqText = fn ($v) => rtrim(rtrim(number_format($v, 2, ',', '.'), '0'), ',');
+                @endphp
+                @if($split)
+                    <tr><th>GASTOS DE NACIONALIZACIÓN</th><th>TOTAL DO</th><th>ESTA LIQ.</th></tr>
+                @else
+                    <tr><th colspan="2">GASTOS DE NACIONALIZACIÓN</th></tr>
+                @endif
                 @foreach(\App\Models\ImportLiquidation::COST_FIELDS as $field => $label)
-                    <tr><td>{{ $label }}</td><td class="num">{{ $cop($liquidation->{$field}) }}</td></tr>
+                    @php $shared = in_array($field, \App\Models\ImportLiquidation::SHARED_COST_FIELDS, true); @endphp
+                    <tr><td>{{ $label }}</td><td class="num">{{ $cop($liquidation->{$field}) }}</td>
+                        @if($split)<td class="num">{{ $cop((float) $liquidation->{$field} * ($shared ? $share : 1)) }}</td>@endif
+                    </tr>
                 @endforeach
-                <tr><th>TOTAL</th><th class="num">{{ $cop($result['costs']) }}</th></tr>
-                <tr><td>CONTENEDORES EQUIVALENTES</td><td class="num">{{ rtrim(rtrim(number_format($result['equivalent_containers'], 2, ',', '.'), '0'), ',') }}</td></tr>
-                <tr><td>POR CONTENEDOR</td><td class="num">{{ $cop($result['cost_per_container']) }}</td></tr>
+                @if($split)
+                    <tr><td colspan="3" style="font-size:9px;">Gastos del DO repartidos por contenedores: a esta liquidación le tocan {{ $eqText($result['equivalent_containers']) }} de {{ $eqText($doEquivalent) }} ({{ $eqText($share * 100) }} %). Impuestos: de esta subpartida.</td></tr>
+                @endif
+                <tr><th>TOTAL</th><th class="num" @if($split) colspan="2" @endif>{{ $cop($result['costs']) }}</th></tr>
+                <tr><td>CONTENEDORES EQUIVALENTES</td><td class="num" @if($split) colspan="2" @endif>{{ $eqText($result['equivalent_containers']) }}</td></tr>
+                <tr><td>POR CONTENEDOR</td><td class="num" @if($split) colspan="2" @endif>{{ $cop($result['cost_per_container']) }}</td></tr>
             </table>
         </td>
     </tr>
