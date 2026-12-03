@@ -56,6 +56,11 @@ Route::middleware(['auth'])->group(function () {
     // ADMIN: Mark credit as paid
     Route::post('imports/{id}/mark-credit-paid', [ImportController::class, 'markCreditAsPaid'])->name('imports.mark-credit-paid');
     Route::get('imports/{id}/report', [ImportController::class, 'report'])->name('imports.report');
+    // Enviar documentos del DO a la agencia de aduanas (admin y funcionario)
+    Route::get('imports/{id}/enviar-agencia', [App\Http\Controllers\ImportAgencyMailController::class, 'create'])->name('imports.agency-mail');
+    Route::post('imports/{id}/enviar-agencia', [App\Http\Controllers\ImportAgencyMailController::class, 'send'])->name('imports.agency-mail.send');
+    Route::post('agencia-aduanas/destinatarios', [App\Http\Controllers\ImportAgencyMailController::class, 'addRecipient'])->name('imports.agency-mail.recipients.store');
+    Route::delete('agencia-aduanas/destinatarios/{recipient}', [App\Http\Controllers\ImportAgencyMailController::class, 'removeRecipient'])->name('imports.agency-mail.recipients.destroy');
     // FUNCIONARIO routes
     Route::get('imports-funcionario', [ImportController::class, 'funcionarioIndex'])->name('imports.funcionario-index');
     Route::post('imports/{id}/update-arrival', [ImportController::class, 'updateArrival'])->name('imports.update-arrival');

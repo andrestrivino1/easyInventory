@@ -152,6 +152,7 @@
                     // Mientras no haya llegado, el funcionario puede correr la fecha estimada si se atrasa.
                     if ($isFuncionario && $arrivalPending) $menu[] = 'estimated';
                     if ($canReport) $menu[] = 'report';
+                    if ($isAdmin || $isFuncionario) $menu[] = 'agency';
                     if ($isAdmin && !$isAdminConfirmed && $primary !== 'confirm') $menu[] = 'confirm';
                     if ($canNationalize && !$isAdminConfirmed) $menu[] = 'nationalize';
                     if ($isAdmin && !$isAdminConfirmed) $menu[] = 'delete';
@@ -259,6 +260,9 @@
                                                     @break
                                                 @case('estimated')
                                                     <li><button type="button" class="dropdown-item" onclick="openUpdateEstimatedModal({{ $import->id }}, '{{ $import->do_code }}', '{{ $arrivalDate ? $arrivalDate->format('Y-m-d') : '' }}')"><i class="bi bi-calendar-event"></i> Actualizar fecha estimada</button></li>
+                                                    @break
+                                                @case('agency')
+                                                    <li><a class="dropdown-item" href="{{ route('imports.agency-mail', $import->id) }}"><i class="bi bi-send"></i> Enviar a la agencia</a></li>
                                                     @break
                                                 @case('report')
                                                     <li><a class="dropdown-item" href="{{ route('imports.report', $import->id) }}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> Reporte PDF</a></li>
