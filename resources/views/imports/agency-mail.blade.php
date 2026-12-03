@@ -100,13 +100,14 @@
             @endif
 
             <div class="ei-field" style="margin-top:12px;">
-                <label for="ag-intro">Mensaje <span class="ei-cell-sub">(debajo se agrega sola la lista de documentos)</span></label>
+                <label for="ag-intro">Mensaje</label>
                 <textarea id="ag-intro" name="intro" class="ei-input" rows="7" maxlength="5000">{{ old('intro', $intro) }}</textarea>
             </div>
 
             <div style="margin-top:10px;">
                 <div style="font-size:13px; font-weight:600; margin-bottom:4px;">Así sale el correo</div>
                 <div class="ag-preview" id="ag-preview"></div>
+                <div class="ei-cell-sub" id="ag-files" style="margin-top:6px;"></div>
             </div>
 
             <div class="ei-actions" style="justify-content:flex-end; margin-top:16px;">
@@ -162,8 +163,11 @@
 
     function render() {
         const chosen = docs.filter(d => d.checked);
-        document.getElementById('ag-preview').textContent = intro.value.trim() + '\n\nDocumentos adjuntos:\n' +
-            (chosen.length ? chosen.map((d, i) => '• Archivo ' + (i + 1) + ': ' + d.dataset.label).join('\n') : '(ninguno elegido)');
+        document.getElementById('ag-preview').textContent = intro.value.trim();
+        // Solo para usted (no sale en el correo): qué documento es cada archivo adjunto.
+        document.getElementById('ag-files').textContent = chosen.length
+            ? 'Adjuntos (a la agencia le llegan solo como "Archivo N"): ' + chosen.map((d, i) => 'Archivo ' + (i + 1) + ' = ' + d.dataset.label).join(' · ')
+            : 'Ningún documento elegido.';
         all.checked = chosen.length === docs.length && docs.length > 0;
     }
 

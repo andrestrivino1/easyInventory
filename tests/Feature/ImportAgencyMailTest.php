@@ -85,7 +85,10 @@ class ImportAgencyMailTest extends TestCase
         $names = collect($message->getChildren())->map(fn ($c) => $c instanceof \Swift_Attachment ? $c->getFilename() : null)->filter()->values()->all();
         // A la agencia nunca le llega la palabra "Low" (ni en el adjunto ni en el cuerpo).
         $this->assertSame(['Archivo 1.pdf', 'Archivo 2.pdf'], $names);
-        $this->assertStringContainsString('Archivo 2: Bill of Lading (BL)', $message->getBody());
+        // El cuerpo es solo el mensaje: no dice qué documento es cada archivo.
+        $this->assertStringContainsString('adjunto documentos', $message->getBody());
+        $this->assertStringNotContainsString('Bill of Lading', $message->getBody());
+        $this->assertStringNotContainsString('Commercial Invoice', $message->getBody());
         $this->assertSame("Documentos DO VJP26-072 - BL 026G563258 - Contenedor WHSU0545352 (40' HC) - Vidrios J&P", \App\Http\Controllers\ImportAgencyMailController::subject($import->fresh('containers')));
         $this->assertStringNotContainsStringIgnoringCase('low', $message->getBody() . implode(' ', $names));
 

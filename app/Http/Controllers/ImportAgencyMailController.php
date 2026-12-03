@@ -131,8 +131,8 @@ class ImportAgencyMailController extends Controller
         }
 
         $intro = trim((string) ($data['intro'] ?? '')) ?: self::intro($import);
-        $html = nl2br(e($intro)) . '<br><br><strong>Documentos adjuntos:</strong><br>'
-            . collect($files)->map(fn ($f) => '• ' . e($f['label']))->implode('<br>');
+        // Solo el mensaje: la agencia no debe ver qué documento es cada archivo (pedido de Gheidy).
+        $html = nl2br(e($intro));
         $mail = new ComposedMail($data['subject'], $html, array_map(fn ($f) => array_diff_key($f, ['label' => 1]), $files));
         $mail->from($account->email, $account->name ?: config('mail.from.name'));
 
