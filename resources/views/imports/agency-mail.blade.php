@@ -65,6 +65,20 @@
                 <input type="text" name="cc" class="ei-input" style="margin-top:6px;" value="{{ old('cc') }}" placeholder="Con copia (CC), opcional">
             </div>
 
+            @if($import->containers->isNotEmpty())
+                <div style="margin-top:14px;">
+                    <label style="font-weight:600; font-size:14px;">Tamaño del contenedor <span class="ei-cell-sub">(opcional, va en el asunto; p. ej. 40' HC)</span></label>
+                    <div id="ag-sizes" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px; margin-top:4px;">
+                        @foreach($import->containers as $c)
+                            <div style="display:flex; align-items:center; gap:8px; font-size:13px;">
+                                <span style="white-space:nowrap;">{{ $c->label }}</span>
+                                <input type="text" name="sizes[{{ $c->id }}]" class="ei-input ag-size" maxlength="30" data-label="{{ $c->label }}" value="{{ old('sizes.' . $c->id, $c->size) }}" placeholder="Tamaño">
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
             <div style="display:grid; grid-template-columns:1fr 2fr; gap:12px; margin-top:14px;">
                 <div class="ei-field">
                     <label for="ag-mailbox">Desde</label>
@@ -156,6 +170,21 @@
     docs.forEach(d => d.addEventListener('change', render));
     all.addEventListener('change', () => { docs.forEach(d => d.checked = all.checked); render(); });
     intro.addEventListener('input', render);
+
+    // Al escribir el tamaño, se actualiza la lista de contenedores en el asunto y en el mensaje.
+    const sizes = Array.from(document.querySelectorAll('.ag-size'));
+    const subject = document.getElementById('ag-subject');
+    const containerText = () => sizes.map(s => s.dataset.label + (s.value.trim() ? ' (' + s.value.trim() + ')' : '')).join(', ');
+    let prevContainers = containerText();
+    sizes.forEach(s => s.addEventListener('input', function () {
+        const next = containerText();
+        if (prevContainers && next !== prevContainers) {
+            subject.value = subject.value.split(prevContainers).join(next);
+            intro.value = intro.value.split(prevContainers).join(next);
+        }
+        prevContainers = next;
+        render();
+    }));
     document.getElementById('ag-form').addEventListener('submit', function (e) {
         if (!docs.some(d => d.checked)) { e.preventDefault(); alert('Elija al menos un documento para la agencia.'); }
     });

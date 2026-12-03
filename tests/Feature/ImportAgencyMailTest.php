@@ -74,6 +74,7 @@ class ImportAgencyMailTest extends TestCase
             'documents' => ['commercial_invoice_low_pdf', 'bl_pdf'],
             'recipients' => ['operaciones@agencia.test'], 'cc' => 'pablo@jyp.test',
             'mailbox_id' => $account->id, 'subject' => 'Documentos DO VJP26-072', 'intro' => 'Buenas tardes, adjunto documentos.',
+            'sizes' => [$import->containers()->first()->id => " 40' HC "],
         ])->assertSessionHasNoErrors()->assertSessionHas('success');
 
         $sent = Mail::getSwiftMailer()->getTransport()->messages();
@@ -85,7 +86,7 @@ class ImportAgencyMailTest extends TestCase
         // A la agencia nunca le llega la palabra "Low" (ni en el adjunto ni en el cuerpo).
         $this->assertSame(['Archivo 1.pdf', 'Archivo 2.pdf'], $names);
         $this->assertStringContainsString('Archivo 2: Bill of Lading (BL)', $message->getBody());
-        $this->assertSame('Documentos DO VJP26-072 - BL 026G563258 - Contenedor WHSU0545352 - Vidrios J&P', \App\Http\Controllers\ImportAgencyMailController::subject($import->fresh('containers')));
+        $this->assertSame("Documentos DO VJP26-072 - BL 026G563258 - Contenedor WHSU0545352 (40' HC) - Vidrios J&P", \App\Http\Controllers\ImportAgencyMailController::subject($import->fresh('containers')));
         $this->assertStringNotContainsStringIgnoringCase('low', $message->getBody() . implode(' ', $names));
 
         $log = EmailLog::firstOrFail();

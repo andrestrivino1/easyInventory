@@ -12,6 +12,7 @@ class ImportContainer extends Model
     protected $fillable = [
         'import_id',
         'container_number',
+        'size',
         'reference',
         'pdf_path',
         'image_pdf_path',

@@ -79,6 +79,8 @@ class ImportAgencyMailController extends Controller
             'mailbox_id' => 'required|integer',
             'subject' => 'required|string|max:255',
             'intro' => 'nullable|string|max:5000',
+            'sizes' => 'nullable|array',
+            'sizes.*' => 'nullable|string|max:30',
         ], [
             'documents.required' => 'Elija al menos un documento para la agencia.',
             'documents.*.in' => 'Ese documento no está disponible para enviar.',
@@ -87,6 +89,13 @@ class ImportAgencyMailController extends Controller
 
         $account = Mailbox::visibleTo(Auth::user())->firstWhere('id', (int) $data['mailbox_id']);
         abort_unless($account, 403, 'Ese buzón no está asignado a su usuario.');
+
+        // Tamaño de cada contenedor (texto libre): queda guardado para el próximo envío.
+        foreach ($import->containers as $container) {
+            if (array_key_exists($container->id, $data['sizes'] ?? [])) {
+                $container->update(['size' => trim((string) $data['sizes'][$container->id]) ?: null]);
+            }
+        }
 
         $to = self::emailList(array_merge($data['recipients'] ?? [], [$data['extra_recipients'] ?? '']));
         $cc = self::emailList([$data['cc'] ?? '']);
@@ -250,9 +259,17 @@ class ImportAgencyMailController extends Controller
             ->map(fn ($e) => strtolower(trim($e)))->filter()->unique()->values();
     }
 
+    /** "MRKU9004715 (40' HC), TGHU1234567" */
+    private static function containerList(Import $import): string
+    {
+        return $import->containers
+            ->map(fn ($c) => $c->label . ($c->size ? " ({$c->size})" : ''))
+            ->filter()->implode(', ');
+    }
+
     public static function subject(Import $import): string
     {
-        $containers = $import->containers->map->label->filter()->implode(', ');
+        $containers = self::containerList($import);
 
         return mb_substr("Documentos DO {$import->do_code}"
             . ($import->bl_number ? " - BL {$import->bl_number}" : '')
@@ -263,7 +280,7 @@ class ImportAgencyMailController extends Controller
     public static function intro(Import $import): string
     {
         $greeting = now()->hour < 12 ? 'Buenos días' : 'Buenas tardes';
-        $containers = $import->containers->map->label->filter()->implode(', ');
+        $containers = self::containerList($import);
 
         return "{$greeting},\n\nAdjunto los documentos del DO {$import->do_code} para continuar con el proceso de nacionalización."
             . ($import->bl_number ? "\nBL: {$import->bl_number}" : '')
