@@ -83,8 +83,9 @@ class ImportAgencyMailTest extends TestCase
         $this->assertSame(['pablo@jyp.test'], array_keys($message->getCc()));
         $names = collect($message->getChildren())->map(fn ($c) => $c instanceof \Swift_Attachment ? $c->getFilename() : null)->filter()->values()->all();
         // A la agencia nunca le llega la palabra "Low" (ni en el adjunto ni en el cuerpo).
-        $this->assertSame(['VJP26-072 - Commercial Invoice.pdf', 'VJP26-072 - Bill of Lading (BL).pdf'], $names);
-        $this->assertStringContainsString('Bill of Lading (BL)', $message->getBody());
+        $this->assertSame(['Archivo 1.pdf', 'Archivo 2.pdf'], $names);
+        $this->assertStringContainsString('Archivo 2: Bill of Lading (BL)', $message->getBody());
+        $this->assertSame('Documentos DO VJP26-072 - BL 026G563258 - Contenedor WHSU0545352 - Vidrios J&P', \App\Http\Controllers\ImportAgencyMailController::subject($import->fresh('containers')));
         $this->assertStringNotContainsStringIgnoringCase('low', $message->getBody() . implode(' ', $names));
 
         $log = EmailLog::firstOrFail();
@@ -103,7 +104,7 @@ class ImportAgencyMailTest extends TestCase
         ])->assertSessionHasNoErrors();
         $names = collect(Mail::getSwiftMailer()->getTransport()->messages()->first()->getChildren())
             ->map(fn ($c) => $c instanceof \Swift_Attachment ? $c->getFilename() : null)->filter()->values()->all();
-        $this->assertSame(['VJP26-072 - Commercial Invoice.pdf', 'VJP26-072 - Commercial Invoice (2).pdf', 'VJP26-072 - Reporte.pdf'], $names);
+        $this->assertSame(['Archivo 1.pdf', 'Archivo 2.pdf', 'Archivo 3.pdf'], $names);
 
         // Sin documentos ni destinatarios no sale.
         $this->actingAs($admin)->post(route('imports.agency-mail.send', $import->id), ['mailbox_id' => $account->id, 'subject' => 'x', 'extra_recipients' => 'a@b.co'])

@@ -104,14 +104,11 @@ class ImportAgencyMailController extends Controller
             $file = $this->file($import, $key, $documents[$key]);
             $file ? $files[] = $file : $missing[] = $documents[$key]['label'];
         }
-        // Dos documentos con el mismo nombre de envío (p. ej. la Commercial Invoice real y la Low): "(2)".
-        $seen = [];
-        foreach ($files as &$f) {
-            $n = $seen[$f['name']] = ($seen[$f['name']] ?? 0) + 1;
-            if ($n > 1) {
-                $f['name'] = preg_replace('/(\.[^.]+)$/', " ({$n})$1", $f['name']);
-                $f['label'] .= " ({$n})";
-            }
+        // A la agencia los adjuntos le llegan como "Archivo 1, 2, 3…" (pedido de Gheidy: no deben ver "Low" ni los nombres internos).
+        foreach ($files as $i => &$f) {
+            $ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION)) ?: 'pdf';
+            $f['name'] = 'Archivo ' . ($i + 1) . '.' . $ext;
+            $f['label'] = 'Archivo ' . ($i + 1) . ': ' . $f['label'];
         }
         unset($f);
         if (! $files) {
@@ -255,7 +252,12 @@ class ImportAgencyMailController extends Controller
 
     public static function subject(Import $import): string
     {
-        return "Documentos DO {$import->do_code}" . ($import->bl_number ? " - BL {$import->bl_number}" : '') . ' - Vidrios J&P';
+        $containers = $import->containers->map->label->filter()->implode(', ');
+
+        return mb_substr("Documentos DO {$import->do_code}"
+            . ($import->bl_number ? " - BL {$import->bl_number}" : '')
+            . ($containers ? ' - Contenedor' . ($import->containers->count() > 1 ? 'es' : '') . " {$containers}" : '')
+            . ' - Vidrios J&P', 0, 255);
     }
 
     public static function intro(Import $import): string

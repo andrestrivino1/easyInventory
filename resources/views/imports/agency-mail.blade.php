@@ -32,7 +32,7 @@
                 <h2 class="ei-card-title" style="margin:0;">Documentos</h2>
                 <label class="ag-check" style="margin:0;"><input type="checkbox" id="ag-all" class="form-check-input" style="margin:0;"> Todos</label>
             </div>
-            <p class="ei-cell-sub" style="margin-top:0;">Marque solo los que se pueden enviar a la agencia. Con "Ver" puede revisarlos antes. Los archivos salen con nombre "{{ $import->do_code }} - documento", sin la palabra "Low" ni el nombre con que se subieron.</p>
+            <p class="ei-cell-sub" style="margin-top:0;">Marque solo los que se pueden enviar a la agencia. Con "Ver" puede revisarlos antes. A la agencia le llegan como "Archivo 1", "Archivo 2"… en el orden de esta lista (sin "Low").</p>
 
             <div>
                 @foreach($documents as $key => $doc)
@@ -40,9 +40,6 @@
                         <label class="ag-check" style="margin:0;">
                             <input type="checkbox" name="documents[]" value="{{ $key }}" class="form-check-input ag-doc-check" style="margin:0;" data-label="{{ $doc['sent'] }}" {{ $oldDocs->contains($key) ? 'checked' : '' }}>
                             {{ $doc['label'] }}
-                            @if($doc['sent'] !== $doc['label'] && $key !== 'report')
-                                <span class="ei-cell-sub">· le llega como "{{ $import->do_code }} - {{ $doc['sent'] }}"</span>
-                            @endif
                         </label>
                         @if($key === 'report')
                             <a href="{{ route('imports.report', $import->id) }}" target="_blank" class="ei-badge ei-badge-info" style="text-decoration:none;"><i class="bi bi-eye"></i> Ver</a>
@@ -152,7 +149,7 @@
     function render() {
         const chosen = docs.filter(d => d.checked);
         document.getElementById('ag-preview').textContent = intro.value.trim() + '\n\nDocumentos adjuntos:\n' +
-            (chosen.length ? chosen.map(d => '• ' + d.dataset.label).join('\n') : '(ninguno elegido)');
+            (chosen.length ? chosen.map((d, i) => '• Archivo ' + (i + 1) + ': ' + d.dataset.label).join('\n') : '(ninguno elegido)');
         all.checked = chosen.length === docs.length && docs.length > 0;
     }
 
