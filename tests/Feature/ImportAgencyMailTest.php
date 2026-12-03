@@ -82,8 +82,10 @@ class ImportAgencyMailTest extends TestCase
         $this->assertSame(['operaciones@agencia.test'], array_keys($message->getTo()));
         $this->assertSame(['pablo@jyp.test'], array_keys($message->getCc()));
         $names = collect($message->getChildren())->map(fn ($c) => $c instanceof \Swift_Attachment ? $c->getFilename() : null)->filter()->values()->all();
-        $this->assertSame(['VJP26-072 - Commercial Invoice Low.pdf', 'VJP26-072 - Bill of Lading (BL).pdf'], $names);
+        // A la agencia nunca le llega la palabra "Low" (ni en el adjunto ni en el cuerpo).
+        $this->assertSame(['VJP26-072 - Commercial Invoice.pdf', 'VJP26-072 - Bill of Lading (BL).pdf'], $names);
         $this->assertStringContainsString('Bill of Lading (BL)', $message->getBody());
+        $this->assertStringNotContainsStringIgnoringCase('low', $message->getBody() . implode(' ', $names));
 
         $log = EmailLog::firstOrFail();
         $this->assertSame('agencia:' . $import->id, $log->context);
@@ -96,12 +98,12 @@ class ImportAgencyMailTest extends TestCase
         [$admin, , $account, $import] = $this->scenario();
 
         $this->actingAs($admin)->post(route('imports.agency-mail.send', $import->id), [
-            'documents' => ['invoice_pdf', 'report'], 'extra_recipients' => 'agencia@test.co',
+            'documents' => ['invoice_pdf', 'commercial_invoice_low_pdf', 'report'], 'extra_recipients' => 'agencia@test.co',
             'mailbox_id' => $account->id, 'subject' => 'Documentos',
         ])->assertSessionHasNoErrors();
         $names = collect(Mail::getSwiftMailer()->getTransport()->messages()->first()->getChildren())
             ->map(fn ($c) => $c instanceof \Swift_Attachment ? $c->getFilename() : null)->filter()->values()->all();
-        $this->assertSame(['VJP26-072 - Commercial Invoice.pdf', 'VJP26-072 - Reporte.pdf'], $names);
+        $this->assertSame(['VJP26-072 - Commercial Invoice.pdf', 'VJP26-072 - Commercial Invoice (2).pdf', 'VJP26-072 - Reporte.pdf'], $names);
 
         // Sin documentos ni destinatarios no sale.
         $this->actingAs($admin)->post(route('imports.agency-mail.send', $import->id), ['mailbox_id' => $account->id, 'subject' => 'x', 'extra_recipients' => 'a@b.co'])

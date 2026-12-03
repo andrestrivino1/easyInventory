@@ -25,16 +25,19 @@ class ImportAgencyMailController extends Controller
 {
     public const ROLES = ['admin', 'funcionario'];
 
-    /** Documentos del DO => nombre visible. Los marcados con false no los ve el funcionario. */
+    /**
+     * Documentos del DO => [nombre interno, ¿lo ve el funcionario?, nombre con el que le llega a la agencia].
+     * La agencia nunca ve la palabra "Low": las versiones Low le llegan como el documento normal.
+     */
     private const DOCUMENTS = [
-        'proforma_pdf' => ['Proforma Invoice', false],
-        'proforma_invoice_low_pdf' => ['Proforma Invoice Low', true],
-        'invoice_pdf' => ['Commercial Invoice', false],
-        'commercial_invoice_low_pdf' => ['Commercial Invoice Low', true],
-        'packing_list_pdf' => ['Packing List', true],
-        'bl_pdf' => ['Bill of Lading (BL)', true],
-        'apostillamiento_pdf' => ['Apostillamiento', true],
-        'other_documents_pdf' => ['Otros documentos', true],
+        'proforma_pdf' => ['Proforma Invoice', false, 'Proforma Invoice'],
+        'proforma_invoice_low_pdf' => ['Proforma Invoice Low', true, 'Proforma Invoice'],
+        'invoice_pdf' => ['Commercial Invoice', false, 'Commercial Invoice'],
+        'commercial_invoice_low_pdf' => ['Commercial Invoice Low', true, 'Commercial Invoice'],
+        'packing_list_pdf' => ['Packing List', true, 'Packing List'],
+        'bl_pdf' => ['Bill of Lading (BL)', true, 'Bill of Lading (BL)'],
+        'apostillamiento_pdf' => ['Apostillamiento', true, 'Apostillamiento'],
+        'other_documents_pdf' => ['Otros documentos', true, 'Otros documentos'],
     ];
 
     public function __construct()
@@ -101,6 +104,16 @@ class ImportAgencyMailController extends Controller
             $file = $this->file($import, $key, $documents[$key]);
             $file ? $files[] = $file : $missing[] = $documents[$key]['label'];
         }
+        // Dos documentos con el mismo nombre de envío (p. ej. la Commercial Invoice real y la Low): "(2)".
+        $seen = [];
+        foreach ($files as &$f) {
+            $n = $seen[$f['name']] = ($seen[$f['name']] ?? 0) + 1;
+            if ($n > 1) {
+                $f['name'] = preg_replace('/(\.[^.]+)$/', " ({$n})$1", $f['name']);
+                $f['label'] .= " ({$n})";
+            }
+        }
+        unset($f);
         if (! $files) {
             return back()->withInput()->with('error', 'Los documentos elegidos no se encontraron en el servidor: ' . implode(', ', $missing) . '.');
         }
@@ -186,19 +199,21 @@ class ImportAgencyMailController extends Controller
     private function documents(Import $import): array
     {
         $isAdmin = Auth::user()->rol === 'admin';
-        $list = ['report' => ['label' => 'Reporte de la importación (PDF del sistema)', 'path' => null]];
+        $list = ['report' => ['label' => 'Reporte de la importación (PDF del sistema)', 'sent' => 'Reporte', 'path' => null]];
 
-        foreach (self::DOCUMENTS as $field => [$label, $funcionario]) {
+        foreach (self::DOCUMENTS as $field => [$label, $funcionario, $sent]) {
             if (($isAdmin || $funcionario) && $import->{$field}) {
-                $list[$field] = ['label' => $label, 'path' => $import->{$field}];
+                $list[$field] = ['label' => $label, 'sent' => $sent, 'path' => $import->{$field}];
             }
         }
         foreach ($import->containers as $container) {
             if ($container->pdf_path) {
-                $list['container_' . $container->id . '_pdf'] = ['label' => 'Info contenedor ' . $container->label, 'path' => $container->pdf_path];
+                $name = 'Info contenedor ' . $container->label;
+                $list['container_' . $container->id . '_pdf'] = ['label' => $name, 'sent' => $name, 'path' => $container->pdf_path];
             }
             if ($container->image_pdf_path) {
-                $list['container_' . $container->id . '_image_pdf'] = ['label' => 'Imágenes contenedor ' . $container->label, 'path' => $container->image_pdf_path];
+                $name = 'Imágenes contenedor ' . $container->label;
+                $list['container_' . $container->id . '_image_pdf'] = ['label' => $name, 'sent' => $name, 'path' => $container->image_pdf_path];
             }
         }
 
@@ -208,13 +223,14 @@ class ImportAgencyMailController extends Controller
     /** @return array{name:string, mime:string, content:string, label:string}|null */
     private function file(Import $import, string $key, array $document): ?array
     {
-        $base = $import->do_code . ' - ' . $document['label'];
+        // Nombre con el que le llega a la agencia (sin "Low" ni el nombre original del archivo subido).
+        $base = $import->do_code . ' - ' . $document['sent'];
 
         if ($key === 'report') {
             $import->loadMissing(Import::LIST_RELATIONS);
             $content = Pdf::loadView('imports.report', ['import' => $import, 'isExport' => true, 'currentUser' => Auth::user()])->output();
 
-            return ['name' => $import->do_code . ' - Reporte.pdf', 'mime' => 'application/pdf', 'content' => $content, 'label' => $document['label']];
+            return ['name' => $base . '.pdf', 'mime' => 'application/pdf', 'content' => $content, 'label' => $document['sent']];
         }
 
         if (! $document['path'] || ! Storage::exists($document['path'])) {
@@ -226,7 +242,7 @@ class ImportAgencyMailController extends Controller
             'name' => preg_replace('/[\\\\\/:*?"<>|]+/', '-', $base) . '.' . $ext,
             'mime' => Storage::mimeType($document['path']) ?: 'application/pdf',
             'content' => Storage::get($document['path']),
-            'label' => $document['label'],
+            'label' => $document['sent'],
         ];
     }
 

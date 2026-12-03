@@ -32,14 +32,17 @@
                 <h2 class="ei-card-title" style="margin:0;">Documentos</h2>
                 <label class="ag-check" style="margin:0;"><input type="checkbox" id="ag-all" class="form-check-input" style="margin:0;"> Todos</label>
             </div>
-            <p class="ei-cell-sub" style="margin-top:0;">Marque solo los que se pueden enviar a la agencia. Con "Ver" puede revisarlos antes.</p>
+            <p class="ei-cell-sub" style="margin-top:0;">Marque solo los que se pueden enviar a la agencia. Con "Ver" puede revisarlos antes. Los archivos salen con nombre "{{ $import->do_code }} - documento", sin la palabra "Low" ni el nombre con que se subieron.</p>
 
             <div>
                 @foreach($documents as $key => $doc)
                     <div class="ag-doc">
                         <label class="ag-check" style="margin:0;">
-                            <input type="checkbox" name="documents[]" value="{{ $key }}" class="form-check-input ag-doc-check" style="margin:0;" data-label="{{ $doc['label'] }}" {{ $oldDocs->contains($key) ? 'checked' : '' }}>
+                            <input type="checkbox" name="documents[]" value="{{ $key }}" class="form-check-input ag-doc-check" style="margin:0;" data-label="{{ $doc['sent'] }}" {{ $oldDocs->contains($key) ? 'checked' : '' }}>
                             {{ $doc['label'] }}
+                            @if($doc['sent'] !== $doc['label'] && $key !== 'report')
+                                <span class="ei-cell-sub">· le llega como "{{ $import->do_code }} - {{ $doc['sent'] }}"</span>
+                            @endif
                         </label>
                         @if($key === 'report')
                             <a href="{{ route('imports.report', $import->id) }}" target="_blank" class="ei-badge ei-badge-info" style="text-decoration:none;"><i class="bi bi-eye"></i> Ver</a>
