@@ -26,6 +26,14 @@
                         <td>
                             <span x-text="exp.category_name"></span>
                             <input type="hidden" :name="'expenses[' + idx + '][expense_category_id]'" :value="exp.expense_category_id">
+                            <template x-if="exp.can_credit">
+                                <label class="ms-2 small fw-normal text-muted" style="cursor:pointer;" title="Lo paga la empresa a crédito: no se descuenta del anticipo del conductor (sí cuenta en la ganancia).">
+                                    <input type="checkbox" class="form-check-input" style="margin:0 2px 0 0; vertical-align:-2px;"
+                                           :name="'expenses[' + idx + '][a_credito]'" value="1"
+                                           x-model="exp.a_credito">
+                                    A crédito
+                                </label>
+                            </template>
                         </td>
                         <td>
                             <input type="number" min="0" class="form-control form-control-sm text-end"

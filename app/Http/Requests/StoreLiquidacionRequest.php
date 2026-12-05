@@ -41,6 +41,7 @@ class StoreLiquidacionRequest extends FormRequest
             'expenses.*.expense_category_id' => ['required_with:expenses', 'integer', 'exists:expense_categories,id'],
             'expenses.*.valor' => ['nullable', 'integer', 'min:0'],
             'expenses.*.galones' => ['nullable', 'numeric', 'min:0'],
+            'expenses.*.a_credito' => ['nullable', 'boolean'],
 
             'tolls' => ['nullable', 'array'],
             'tolls.*.name' => ['required_with:tolls', 'string', 'max:100'],

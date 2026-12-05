@@ -99,6 +99,8 @@ class LiquidacionCalculator
     public static function recalcAndSave(Liquidacion $liq): void
     {
         $expenses = $liq->expenses->map(fn ($e) => ['valor' => $e->valor])->all();
+        // ACPM/urea a crédito: los paga la empresa, no el conductor -> fuera de "Ant - gastos".
+        $gastosCredito = (int) $liq->expenses->where('a_credito', true)->sum('valor');
         $tolls = $liq->tolls->map(fn ($t) => ['valor' => $t->valor, 'is_used' => $t->is_used, 'paid_by' => $t->paid_by])->all();
 
         $gastosOp = self::computeSumatoriaGastos($expenses);
@@ -116,7 +118,7 @@ class LiquidacionCalculator
         $anticiposCond = self::anticiposConductor($anticipoConductor, $sobreanticipo);
         // "Ant - gastos": el peaje que paga el conductor sale de su bolsillo, así que cuenta
         // como gasto suyo y se suma a la base antes de descontar lo que se le anticipó.
-        $antGastos = $sumGastos + $peajesConductor - $anticiposCond;         // -> saldo_viaje
+        $antGastos = $sumGastos - $gastosCredito + $peajesConductor - $anticiposCond; // -> saldo_viaje
         $saldoAdeudadoEmpresa = $valorFlete - $anticipoEmpresa;              // "Saldo adeudado empresa" -> saldo_pendiente
         $ganancia = $valorFlete - $gastosTot;                                // "Ganancia final de viaje"
         $totalAnt = self::computeTotalAnticipos($anticipoEmpresa, $anticipoConductor, $sobreanticipo);

@@ -92,7 +92,7 @@
                     <tbody>
                         @foreach ($liq->expenses->sortBy(fn($e) => $e->category->sort_order ?? 99) as $exp)
                             <tr>
-                                <td>{{ $exp->category->name ?? '?' }}</td>
+                                <td>{{ $exp->category->name ?? '?' }} @if($exp->a_credito)<span class="badge bg-info-subtle text-info-emphasis">A crédito</span>@endif</td>
                                 <td class="text-end">{{ number_format($exp->valor, 0, ',', '.') }}</td>
                                 <td class="text-end">{{ $exp->galones !== null ? number_format($exp->galones, 2) : '—' }}</td>
                             </tr>

@@ -15,6 +15,7 @@
      cualquier versión parcial cargada por el bundle. --}}
 <script>
 document.addEventListener('alpine:init', function () {
+    const CREDIT_CODES = @json(\App\Models\LiquidacionExpense::CREDIT_CATEGORY_CODES);
     window.liquidacionForm = function (config) {
         return {
             categories: config.categories || [],
@@ -38,6 +39,9 @@ document.addEventListener('alpine:init', function () {
                         has_galones: cat.has_galones,
                         valor: existing ? parseInt(existing.valor, 10) || 0 : 0,
                         galones: existing && existing.galones !== null ? parseFloat(existing.galones) : null,
+                        // ACPM/urea: la empresa los paga a crédito (marcado por defecto si aún no hay valor guardado).
+                        can_credit: CREDIT_CODES.includes(cat.code),
+                        a_credito: CREDIT_CODES.includes(cat.code) && (existing ? !!existing.a_credito : true),
                     };
                 });
                 this.tolls = (config.existingTolls || []).map(t => ({
@@ -67,7 +71,10 @@ document.addEventListener('alpine:init', function () {
                 return (parseInt(this.anticipoEmpresa, 10) || 0) + (parseInt(this.anticipoConductor, 10) || 0) + (parseInt(this.sobreanticipo, 10) || 0);
             },
             get saldoAdeudadoEmpresa() { return (parseInt(this.valorFlete, 10) || 0) - (parseInt(this.anticipoEmpresa, 10) || 0); },
-            get antGastos() { return this.sumGastos - this.anticiposConductor; },
+            get sumCredito() {
+                return this.expenses.filter(e => e.can_credit && e.a_credito).reduce((s, e) => s + (parseInt(e.valor, 10) || 0), 0);
+            },
+            get antGastos() { return this.sumGastos - this.sumCredito - this.anticiposConductor; },
             get gananciaViaje() { return (parseInt(this.valorFlete, 10) || 0) - this.sumGastosTotales; },
             get aFavorDeLabel() {
                 const s = this.antGastos;
@@ -131,7 +138,7 @@ document.addEventListener('alpine:init', function () {
 
 <div x-data='liquidacionForm({!! json_encode([
     "categories" => $categories->map(fn($c) => ["id" => $c->id, "code" => $c->code, "name" => $c->name, "has_galones" => (bool)$c->has_galones])->all(),
-    "existingExpenses" => $liq ? $liq->expenses->map(fn($e) => ["expense_category_id" => $e->expense_category_id, "valor" => (int)$e->valor, "galones" => $e->galones])->all() : [],
+    "existingExpenses" => $liq ? $liq->expenses->map(fn($e) => ["expense_category_id" => $e->expense_category_id, "valor" => (int)$e->valor, "galones" => $e->galones, "a_credito" => (bool)$e->a_credito])->all() : [],
     "existingTolls" => $existingTolls->map(fn($t) => ["name" => $t->name, "valor" => (int)$t->valor, "sort_order" => (int)$t->sort_order, "direction" => $t->direction, "route_toll_id" => $t->route_toll_id, "is_adhoc" => (bool)$t->is_adhoc, "is_used" => (bool)$t->is_used, "paid_by" => $t->paid_by])->values()->all(),
     "initialAnticipoEmpresa" => (int)($liq->anticipo_empresa ?? 0),
     "initialAnticipoConductor" => (int)($liq->anticipo_conductor ?? 0),
@@ -315,7 +322,7 @@ document.addEventListener('alpine:init', function () {
                             <strong x-text="formatMoney(anticiposConductor)" class="fs-6"></strong>
                         </div>
                         <div class="col">
-                            <div class="text-muted" title="Sumatoria de gastos − anticipos conductor">ANT - GASTOS</div>
+                            <div class="text-muted" title="Sumatoria de gastos − ACPM/urea a crédito − anticipos conductor">ANT - GASTOS</div>
                             <strong x-text="formatMoney(antGastos)" class="fs-5"
                                     :class="antGastos >= 0 ? 'text-success' : 'text-danger'"></strong>
                         </div>

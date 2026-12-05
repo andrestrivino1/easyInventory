@@ -172,7 +172,7 @@
                 @foreach ($categories ?? \App\Models\ExpenseCategory::ordered()->get() as $cat)
                     @php $exp = $expensesByCat->get($cat->id); @endphp
                     <tr>
-                        <td>{{ $cat->name }}</td>
+                        <td>{{ $cat->name }}{{ $exp && $exp->a_credito ? ' (CRÉDITO)' : '' }}</td>
                         <td class="right">{{ $exp ? number_format($exp->valor, 0, ',', '.') : '' }}</td>
                         <td class="right">{{ $exp && $exp->galones !== null ? number_format($exp->galones, 2) : '' }}</td>
                     </tr>

@@ -385,6 +385,7 @@ class LiquidacionController extends Controller
                 'expense_category_id' => (int) $exp['expense_category_id'],
                 'valor' => $valor,
                 'galones' => $galones,
+                'a_credito' => ! empty($exp['a_credito']),
             ]);
         }
     }
