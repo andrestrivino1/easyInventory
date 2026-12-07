@@ -440,7 +440,7 @@
             warehouseId = parseInt(warehouseId);
 
             try {
-                const url = `{{ route('salidas.get-products', ':id') }}`.replace(':id', warehouseId);
+                const url = `{{ route('salidas.get-products', ':id') }}`.replace(':id', warehouseId) + '?for_edit_salida_id={{ $salida->id }}';
                 const response = await fetch(url);
                 if (!response.ok) {
                     if (response.status === 403) alert('No tienes permiso para ver productos de esta bodega.');
@@ -522,7 +522,7 @@
             const cantidadLabel       = currentIsBuenaventura ? 'Cantidad (en cajas)*' : 'Cantidad (en láminas)*';
             const cantidadPlaceholder = currentIsBuenaventura ? 'Cantidad en cajas' : 'Cantidad en láminas';
 
-            // Si es Buenaventura, convertir láminas → cajas para mostrar en el campo
+            // Ya viene en cajas cuando la bodega es de Buenaventura (ver quantity_raw).
             let displayQuantity = preselectedQuantityRaw || 1;
 
             productItem.innerHTML = `
@@ -579,15 +579,6 @@
                 if (preselectedProductId) {
                     const currentIdx = productIndex;
                     updateContainerForProduct(currentIdx, preselectedContainerId);
-                    // Recalcular cantidad display (láminas→cajas si Buenaventura)
-                    if (currentIsBuenaventura && preselectedQuantityRaw) {
-                        const selOpt = select.selectedOptions[0];
-                        const unidades = selOpt ? parseFloat(selOpt.getAttribute('data-unidades')) || 1 : 1;
-                        if (unidades > 1) {
-                            const qInputEl = document.getElementById(`quantity-${currentIdx}`);
-                            if (qInputEl) qInputEl.value = Math.round(preselectedQuantityRaw / unidades);
-                        }
-                    }
                     updateProductInfo(currentIdx);
                 }
             }

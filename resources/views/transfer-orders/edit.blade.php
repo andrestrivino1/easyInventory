@@ -526,8 +526,9 @@
             }
         }
 
-        function updateProductSelects() {
-            const productSelects = document.querySelectorAll('select[id^="product-select-"]');
+        // Con onlySelect se llena solo esa fila, sin borrar lo ya elegido en las demás.
+        function updateProductSelects(onlySelect = null) {
+            const productSelects = onlySelect ? [onlySelect] : document.querySelectorAll('select[id^="product-select-"]');
             productSelects.forEach(select => {
                 if (select.disabled) return;
 
@@ -658,10 +659,11 @@
                         `;
 
             container.appendChild(productItem);
+            const newSelect = document.getElementById(`product-select-${productIndex}`);
             productIndex++;
 
             if (isEditable) {
-                updateProductSelects();
+                updateProductSelects(newSelect);
             } else {
                 // En modo solo lectura, cargar contenedores si es necesario visualizar, o simplemente dejarlo estático
                 // Pero necesitamos cargar options para que el select (disabled) muestre el valor correcto si se usara select disabled

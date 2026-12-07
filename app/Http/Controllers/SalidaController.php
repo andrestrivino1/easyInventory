@@ -928,9 +928,11 @@ class SalidaController extends Controller
     /**
      * Obtener productos disponibles en una bodega específica para salidas
      */
-    public function getProductsForWarehouse($warehouseId)
+    public function getProductsForWarehouse(Request $request, $warehouseId)
     {
         $user = Auth::user();
+        // Al editar una salida, su mercancía cuenta como disponible: vuelve a bodega hasta que se guarde.
+        $editSalidaId = $user->rol === 'admin' ? (int) $request->query('for_edit_salida_id') : 0;
         $warehouse = Warehouse::findOrFail($warehouseId);
         $bodegasQueRecibenContenedores = Warehouse::getBodegasQueRecibenContenedores();
 
@@ -1016,6 +1018,7 @@ class SalidaController extends Controller
                 $salidasQuantities = DB::table('salida_products')
                     ->join('salidas', 'salida_products.salida_id', '=', 'salidas.id')
                     ->where('salidas.warehouse_id', $warehouseId)
+                    ->where('salidas.id', '!=', $editSalidaId)
                     ->where('salida_products.product_id', $product->id)
                     ->select('salida_products.quantity')
                     ->get();
@@ -1082,6 +1085,7 @@ class SalidaController extends Controller
                 $salidasQuantities = DB::table('salida_products')
                     ->join('salidas', 'salida_products.salida_id', '=', 'salidas.id')
                     ->where('salidas.warehouse_id', $warehouseId)
+                    ->where('salidas.id', '!=', $editSalidaId)
                     ->where('salida_products.product_id', $product->id)
                     ->select('salida_products.quantity', 'salidas.id as salida_id')
                     ->get();
@@ -1163,6 +1167,7 @@ class SalidaController extends Controller
                         $salidasContainer = DB::table('salida_products')
                             ->join('salidas', 'salida_products.salida_id', '=', 'salidas.id')
                             ->where('salidas.warehouse_id', $warehouseId)
+                            ->where('salidas.id', '!=', $editSalidaId)
                             ->where('salida_products.product_id', $product->id)
                             ->where('salida_products.container_id', $cpRow->container_id)
                             ->where(function ($w) use ($spb, $singleSize) {

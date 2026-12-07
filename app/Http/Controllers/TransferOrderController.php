@@ -1399,21 +1399,17 @@ class TransferOrderController extends Controller
 
         // Si se está editando una transferencia, "recuperar" su stock: sumar las cajas de esa transferencia al disponible
         $forEditTransferId = $request->get('for_edit_transfer_id');
-        $transferQuantitiesByProductContainer = []; // [ product_id => [ container_id => ['quantity' => q, 'sheets_per_box' => s] ] ]
+        $transferLines = []; // [ product_id => [ ['container_id', 'quantity', 'sheets_per_box'], ... ] ]
         if ($forEditTransferId && in_array($warehouseId, $bodegasQueRecibenContenedores)) {
             $editTransfer = TransferOrder::with(['products' => function ($q) {
                 $q->withPivot('container_id', 'quantity', 'sheets_per_box');
             }])->find($forEditTransferId);
             if ($editTransfer && $editTransfer->warehouse_from_id == $warehouseId) {
                 foreach ($editTransfer->products as $p) {
-                    $pid = $p->id;
-                    $cid = $p->pivot->container_id;
-                    if (!isset($transferQuantitiesByProductContainer[$pid])) {
-                        $transferQuantitiesByProductContainer[$pid] = [];
-                    }
-                    $transferQuantitiesByProductContainer[$pid][$cid] = [
+                    $transferLines[$p->id][] = [
+                        'container_id' => $p->pivot->container_id ? (int) $p->pivot->container_id : null,
                         'quantity' => (int) ($p->pivot->quantity ?? 0),
-                        'sheets_per_box' => $p->pivot->sheets_per_box ?? 0,
+                        'sheets_per_box' => (float) ($p->pivot->sheets_per_box ?? 0),
                     ];
                 }
             }
@@ -1521,6 +1517,7 @@ class TransferOrderController extends Controller
                 // Descontar transferencias en tránsito desde esta bodega
                 $inTransitTransfers = TransferOrder::whereIn('status', ['en_transito', 'Pending', 'pending'])
                     ->where('warehouse_from_id', $warehouseId)
+                    ->where('id', '!=', (int) $forEditTransferId) // la que se edita vuelve a estar disponible
                     ->whereHas('products', function ($query) use ($product) {
                         $query->where('products.id', $product->id);
                     })
@@ -1548,31 +1545,34 @@ class TransferOrderController extends Controller
 
             // Para bodegas que reciben contenedores, crear una entrada por cada combinación producto-contenedor
             if (in_array($warehouseId, $bodegasQueRecibenContenedores)) {
-                $containerIdsInTransfer = isset($transferQuantitiesByProductContainer[$product->id])
-                    ? array_keys($transferQuantitiesByProductContainer[$product->id])
-                    : [];
+                $lines = $transferLines[$product->id] ?? [];
                 $containerProductsQuery = DB::table('container_product')
                     ->join('containers', 'container_product.container_id', '=', 'containers.id')
                     ->where('container_product.product_id', $product->id)
                     ->where('containers.warehouse_id', $warehouseId);
-                if (!empty($containerIdsInTransfer)) {
-                    $containerProductsQuery->where(function ($q) use ($containerIdsInTransfer) {
-                        $q->where('container_product.boxes', '>', 0)
-                            ->orWhereIn('container_product.container_id', $containerIdsInTransfer);
-                    });
-                } else {
+                if (empty($lines)) {
                     $containerProductsQuery->where('container_product.boxes', '>', 0);
                 }
                 $containerProducts = $containerProductsQuery
+                    ->orderBy('containers.id')
+                    ->orderBy('container_product.id')
                     ->select('container_product.container_id', 'container_product.boxes', 'container_product.sheets_per_box', 'container_product.weight_per_box', 'containers.reference')
                     ->get();
 
                 // Al editar una transferencia: cajas efectivas = cajas en BD + cajas que tiene esa transferencia (recuperar stock)
-                $transferQtys = $transferQuantitiesByProductContainer[$product->id] ?? [];
 
                 foreach ($containerProducts as $cp) {
                     $boxesEnBd = (int) ($cp->boxes ?? 0);
-                    $qtyEnTransferencia = isset($transferQtys[$cp->container_id]) ? $transferQtys[$cp->container_id]['quantity'] : 0;
+                    // Cada línea vuelve a su contenedor y tamaño de caja; sin contenedor, a la primera fila (igual que al guardar).
+                    $qtyEnTransferencia = 0;
+                    foreach ($lines as $i => $line) {
+                        $sameContainer = $line['container_id'] === null || $line['container_id'] === (int) $cp->container_id;
+                        $sameSize = $line['sheets_per_box'] <= 0 || abs($line['sheets_per_box'] - (float) $cp->sheets_per_box) < 0.001;
+                        if ($sameContainer && $sameSize) {
+                            $qtyEnTransferencia += $line['quantity'];
+                            unset($lines[$i]);
+                        }
+                    }
                     $cajasEfectivas = $boxesEnBd + $qtyEnTransferencia;
 
                     $stockContenedor = $cajasEfectivas * ($cp->sheets_per_box ?? 0);
