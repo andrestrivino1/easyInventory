@@ -30,20 +30,24 @@ document.addEventListener('alpine:init', function () {
             tolls: [],
             init() {
                 const existingMap = {};
-                (config.existingExpenses || []).forEach(e => { existingMap[e.expense_category_id] = e; });
-                this.expenses = this.categories.map(cat => {
-                    const existing = existingMap[cat.id];
+                (config.existingExpenses || []).forEach(e => { existingMap[e.expense_category_id + '|' + (e.a_credito ? 1 : 0)] = e; });
+                // ACPM y urea van en dos renglones, CRÉDITO (lo paga la empresa) y CONTADO (lo paga el conductor),
+                // como el formato manual. El resto de conceptos, un renglón.
+                const row = (cat, credit, label) => {
+                    const existing = existingMap[cat.id + '|' + (credit ? 1 : 0)];
                     return {
+                        key: cat.id + '|' + (credit ? 1 : 0),
                         expense_category_id: cat.id,
-                        category_name: cat.name,
+                        category_name: label,
                         has_galones: cat.has_galones,
                         valor: existing ? parseInt(existing.valor, 10) || 0 : 0,
                         galones: existing && existing.galones !== null ? parseFloat(existing.galones) : null,
-                        // ACPM/urea: la empresa los paga a crédito (marcado por defecto si aún no hay valor guardado).
-                        can_credit: CREDIT_CODES.includes(cat.code),
-                        a_credito: CREDIT_CODES.includes(cat.code) && (existing ? !!existing.a_credito : true),
+                        a_credito: credit,
                     };
-                });
+                };
+                this.expenses = this.categories.flatMap(cat => CREDIT_CODES.includes(cat.code)
+                    ? [row(cat, true, cat.name + ' CRÉDITO'), row(cat, false, cat.name + ' CONTADO')]
+                    : [row(cat, false, cat.name)]);
                 this.tolls = (config.existingTolls || []).map(t => ({
                     name: t.name,
                     valor: parseInt(t.valor, 10) || 0,
@@ -64,7 +68,8 @@ document.addEventListener('alpine:init', function () {
             get sumPeajesConductor() {
                 return this.tolls.filter(t => t.is_used && t.paid_by === 'conductor').reduce((s, t) => s + (parseInt(t.valor, 10) || 0), 0);
             },
-            get sumGastos() { return this.sumGastosOperativos + (parseInt(this.descuentos, 10) || 0) + this.sumPeajesConductor; },
+            // Gastos que paga el conductor (el ACPM/urea a crédito lo paga la empresa): base de "Ant - gastos".
+            get sumGastos() { return this.sumGastosOperativos - this.sumCredito + (parseInt(this.descuentos, 10) || 0) + this.sumPeajesConductor; },
             get sumGastosTotales() { return this.sumGastosOperativos + (parseInt(this.descuentos, 10) || 0) + this.sumPeajes; },
             get anticiposConductor() { return (parseInt(this.anticipoConductor, 10) || 0) + (parseInt(this.sobreanticipo, 10) || 0); },
             get totalAnticipos() {
@@ -72,9 +77,9 @@ document.addEventListener('alpine:init', function () {
             },
             get saldoAdeudadoEmpresa() { return (parseInt(this.valorFlete, 10) || 0) - (parseInt(this.anticipoEmpresa, 10) || 0); },
             get sumCredito() {
-                return this.expenses.filter(e => e.can_credit && e.a_credito).reduce((s, e) => s + (parseInt(e.valor, 10) || 0), 0);
+                return this.expenses.filter(e => e.a_credito).reduce((s, e) => s + (parseInt(e.valor, 10) || 0), 0);
             },
-            get antGastos() { return this.sumGastos - this.sumCredito - this.anticiposConductor; },
+            get antGastos() { return this.sumGastos - this.anticiposConductor; },
             get gananciaViaje() { return (parseInt(this.valorFlete, 10) || 0) - this.sumGastosTotales; },
             get aFavorDeLabel() {
                 const s = this.antGastos;
@@ -293,7 +298,7 @@ document.addEventListener('alpine:init', function () {
                 <div class="col-md-9">
                     <div class="row text-center small">
                         <div class="col">
-                            <div class="text-muted" title="Gastos operativos + descuento empresa">Σ GASTOS</div>
+                            <div class="text-muted" title="Gastos que paga el conductor (sin ACPM/urea a crédito) + descuento empresa">Σ GASTOS</div>
                             <strong x-text="formatMoney(sumGastos)" class="fs-6"></strong>
                         </div>
                         <div class="col">
@@ -322,7 +327,7 @@ document.addEventListener('alpine:init', function () {
                             <strong x-text="formatMoney(anticiposConductor)" class="fs-6"></strong>
                         </div>
                         <div class="col">
-                            <div class="text-muted" title="Sumatoria de gastos − ACPM/urea a crédito − anticipos conductor">ANT - GASTOS</div>
+                            <div class="text-muted" title="Sumatoria de gastos − anticipos conductor">ANT - GASTOS</div>
                             <strong x-text="formatMoney(antGastos)" class="fs-5"
                                     :class="antGastos >= 0 ? 'text-success' : 'text-danger'"></strong>
                         </div>

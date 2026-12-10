@@ -168,14 +168,18 @@
         <table class="data-table">
             <thead><tr><th>DESCRIPCIÓN</th><th class="right">VALOR</th><th class="right">GALONES</th></tr></thead>
             <tbody>
-                @php $expensesByCat = $liq->expenses->keyBy('expense_category_id'); @endphp
+                @php $expensesByCat = $liq->expenses->keyBy(fn ($e) => $e->expense_category_id . '|' . (int) $e->a_credito); @endphp
                 @foreach ($categories ?? \App\Models\ExpenseCategory::ordered()->get() as $cat)
-                    @php $exp = $expensesByCat->get($cat->id); @endphp
-                    <tr>
-                        <td>{{ $cat->name }}{{ $exp && $exp->a_credito ? ' (CRÉDITO)' : '' }}</td>
-                        <td class="right">{{ $exp ? number_format($exp->valor, 0, ',', '.') : '' }}</td>
-                        <td class="right">{{ $exp && $exp->galones !== null ? number_format($exp->galones, 2) : '' }}</td>
-                    </tr>
+                    {{-- ACPM y urea en dos renglones, crédito y contado, como el formato manual. --}}
+                    @php $lines = in_array($cat->code, \App\Models\LiquidacionExpense::CREDIT_CATEGORY_CODES, true) ? [1 => ' CRÉDITO', 0 => ' CONTADO'] : [0 => '']; @endphp
+                    @foreach ($lines as $credit => $suffix)
+                        @php $exp = $expensesByCat->get($cat->id . '|' . $credit); @endphp
+                        <tr>
+                            <td>{{ $cat->name }}{{ $suffix }}</td>
+                            <td class="right">{{ $exp ? number_format($exp->valor, 0, ',', '.') : '' }}</td>
+                            <td class="right">{{ $exp && $exp->galones !== null ? number_format($exp->galones, 2) : '' }}</td>
+                        </tr>
+                    @endforeach
                 @endforeach
             </tbody>
         </table>
@@ -198,7 +202,8 @@
 
 @php
     // El peaje que paga el conductor cuenta como gasto suyo (no se resta de la sumatoria de peajes).
-    $sumatoriaGastos = $liq->sumatoria_gastos_operativos + $liq->descuentos + $liq->sumatoria_peajes_conductor;
+    // El ACPM/urea a crédito lo paga la empresa: no es gasto del conductor (sí del viaje).
+    $sumatoriaGastos = $liq->sumatoria_gastos_operativos - (int) $liq->expenses->where('a_credito', true)->sum('valor') + $liq->descuentos + $liq->sumatoria_peajes_conductor;
     $anticiposConductor = $liq->anticipo_conductor + $liq->sobreanticipo;
     $aFavorLabel = $liq->a_favor_de === 'empresa' ? 'VIDRIOS J&P' : ($liq->a_favor_de === 'conductor' ? 'CONDUCTOR' : '—');
 @endphp

@@ -90,9 +90,9 @@
                 <table class="table table-sm m-0">
                     <thead class="table-light"><tr><th>DESCRIPCIÓN</th><th class="text-end">VALOR</th><th class="text-end">GALONES</th></tr></thead>
                     <tbody>
-                        @foreach ($liq->expenses->sortBy(fn($e) => $e->category->sort_order ?? 99) as $exp)
+                        @foreach ($liq->expenses->sortBy(fn($e) => [$e->category->sort_order ?? 99, $e->a_credito ? 0 : 1]) as $exp)
                             <tr>
-                                <td>{{ $exp->category->name ?? '?' }} @if($exp->a_credito)<span class="badge bg-info-subtle text-info-emphasis">A crédito</span>@endif</td>
+                                <td>{{ $exp->label }}</td>
                                 <td class="text-end">{{ number_format($exp->valor, 0, ',', '.') }}</td>
                                 <td class="text-end">{{ $exp->galones !== null ? number_format($exp->galones, 2) : '—' }}</td>
                             </tr>
@@ -131,7 +131,9 @@
     @php
         // El peaje que paga el conductor sale de su bolsillo: cuenta como gasto suyo.
         // Se suma aquí, pero NO se resta de "Sumatoria de peajes" (que sigue mostrando todos los peajes).
-        $sumatoriaGastos = $liq->sumatoria_gastos_operativos + $liq->descuentos + $liq->sumatoria_peajes_conductor;
+        // El ACPM/urea a crédito lo paga la empresa: no es gasto del conductor (sí del viaje).
+        $gastosCredito = (int) $liq->expenses->where('a_credito', true)->sum('valor');
+        $sumatoriaGastos = $liq->sumatoria_gastos_operativos - $gastosCredito + $liq->descuentos + $liq->sumatoria_peajes_conductor;
         $anticiposConductor = $liq->anticipo_conductor + $liq->sobreanticipo;
     @endphp
     <div class="card mb-3">
@@ -142,6 +144,7 @@
                 <div class="col-md-6">
                     <table class="table table-sm mb-0">
                         <tr><th>Sumatoria de gastos</th><td class="text-end fs-6">{{ number_format($sumatoriaGastos, 0, ',', '.') }}</td></tr>
+                        @if($gastosCredito > 0)<tr><th>ACPM y urea a crédito <span class="ei-cell-sub">(paga la empresa)</span></th><td class="text-end fs-6">{{ number_format($gastosCredito, 0, ',', '.') }}</td></tr>@endif
                         <tr><th>Sumatoria de peajes</th><td class="text-end fs-6">{{ number_format($liq->sumatoria_peajes, 0, ',', '.') }}</td></tr>
                         <tr><th>Suma de gastos total de viaje</th><td class="text-end fs-6 fw-bold">{{ number_format($liq->sumatoria_gastos_totales, 0, ',', '.') }}</td></tr>
                         <tr><th>Valor flete pactado</th><td class="text-end fs-6">{{ number_format($liq->valor_flete, 0, ',', '.') }}</td></tr>
