@@ -146,6 +146,12 @@ class Import extends Model
      */
     public const RECEPTION_YARDS = ['OPERACIONES JC', 'SÁBANA CARGO', 'LOGISER 365'];
 
+    /** Documentos PDF del DO que se suben en Editar. */
+    public const DOCUMENT_FIELDS = [
+        'proforma_pdf', 'proforma_invoice_low_pdf', 'invoice_pdf', 'commercial_invoice_low_pdf',
+        'packing_list_pdf', 'bl_pdf', 'apostillamiento_pdf', 'other_documents_pdf',
+    ];
+
     /** Una liquidación por subpartida arancelaria (spec 009, US7). */
     public function liquidations()
     {

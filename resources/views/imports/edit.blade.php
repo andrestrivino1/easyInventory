@@ -1,6 +1,8 @@
 @extends('layouts.app')
 @section('content')
 <style>
+        .pdf-remove { display:inline-flex; align-items:center; gap:4px; margin-left:12px; font-size:13px; font-weight:400; color:#b42318; cursor:pointer; }
+        .pdf-remove input { width:auto; margin:0; }
     body .form-bg {
         font-family: Arial, sans-serif;
         background: #eef2f7;
@@ -177,7 +179,7 @@
             <div class="form-group">
                 <label for="proforma_pdf">Proforma Invoice (PDF)</label>
                 @if($import->proforma_pdf)
-                    <div><a href="{{ route('imports.view', [$import->id, 'proforma_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a></div>
+                    <div><a href="{{ route('imports.view', [$import->id, 'proforma_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a> <label class="pdf-remove" title="Si lo subió en el campo equivocado: se borra al guardar."><input type="checkbox" name="remove_pdfs[]" value="proforma_pdf"> Quitar este PDF</label></div>
                 @endif
                 <input type="file" name="proforma_pdf" id="proforma_pdf" class="@error('proforma_pdf') is-invalid @enderror" accept="application/pdf" style="margin-top: 8px;" />
                 @error('proforma_pdf') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -186,7 +188,7 @@
             <div class="form-group">
                 <label for="proforma_invoice_low_pdf">Proforma Invoice Low (PDF)</label>
                 @if($import->proforma_invoice_low_pdf)
-                    <div><a href="{{ route('imports.view', [$import->id, 'proforma_invoice_low_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a></div>
+                    <div><a href="{{ route('imports.view', [$import->id, 'proforma_invoice_low_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a> <label class="pdf-remove" title="Si lo subió en el campo equivocado: se borra al guardar."><input type="checkbox" name="remove_pdfs[]" value="proforma_invoice_low_pdf"> Quitar este PDF</label></div>
                 @endif
                 <input type="file" name="proforma_invoice_low_pdf" id="proforma_invoice_low_pdf" class="@error('proforma_invoice_low_pdf') is-invalid @enderror" accept="application/pdf" style="margin-top: 8px;" />
                 @error('proforma_invoice_low_pdf') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -195,7 +197,7 @@
             <div class="form-group">
                 <label for="invoice_pdf">Commercial Invoice (PDF)</label>
                 @if($import->invoice_pdf)
-                    <div><a href="{{ route('imports.view', [$import->id, 'invoice_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a></div>
+                    <div><a href="{{ route('imports.view', [$import->id, 'invoice_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a> <label class="pdf-remove" title="Si lo subió en el campo equivocado: se borra al guardar."><input type="checkbox" name="remove_pdfs[]" value="invoice_pdf"> Quitar este PDF</label></div>
                 @endif
                 <input type="file" name="invoice_pdf" id="invoice_pdf" class="@error('invoice_pdf') is-invalid @enderror" accept="application/pdf" style="margin-top: 8px;" />
                 @error('invoice_pdf') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -204,7 +206,7 @@
             <div class="form-group">
                 <label for="commercial_invoice_low_pdf">Commercial Invoice Low (PDF)</label>
                 @if($import->commercial_invoice_low_pdf)
-                    <div><a href="{{ route('imports.view', [$import->id, 'commercial_invoice_low_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a></div>
+                    <div><a href="{{ route('imports.view', [$import->id, 'commercial_invoice_low_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a> <label class="pdf-remove" title="Si lo subió en el campo equivocado: se borra al guardar."><input type="checkbox" name="remove_pdfs[]" value="commercial_invoice_low_pdf"> Quitar este PDF</label></div>
                 @endif
                 <input type="file" name="commercial_invoice_low_pdf" id="commercial_invoice_low_pdf" class="@error('commercial_invoice_low_pdf') is-invalid @enderror" accept="application/pdf" style="margin-top: 8px;" />
                 @error('commercial_invoice_low_pdf') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -213,7 +215,7 @@
             <div class="form-group">
                 <label for="packing_list_pdf">Packing List (PDF)</label>
                 @if($import->packing_list_pdf)
-                    <div><a href="{{ route('imports.view', [$import->id, 'packing_list_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a></div>
+                    <div><a href="{{ route('imports.view', [$import->id, 'packing_list_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a> <label class="pdf-remove" title="Si lo subió en el campo equivocado: se borra al guardar."><input type="checkbox" name="remove_pdfs[]" value="packing_list_pdf"> Quitar este PDF</label></div>
                 @endif
                 <input type="file" name="packing_list_pdf" id="packing_list_pdf" class="@error('packing_list_pdf') is-invalid @enderror" accept="application/pdf" style="margin-top: 8px;" />
                 @error('packing_list_pdf') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -222,7 +224,7 @@
             <div class="form-group">
                 <label for="bl_pdf">Bill of Lading (PDF)</label>
                 @if($import->bl_pdf)
-                    <div><a href="{{ route('imports.view', [$import->id, 'bl_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a></div>
+                    <div><a href="{{ route('imports.view', [$import->id, 'bl_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a> <label class="pdf-remove" title="Si lo subió en el campo equivocado: se borra al guardar."><input type="checkbox" name="remove_pdfs[]" value="bl_pdf"> Quitar este PDF</label></div>
                 @endif
                 <input type="file" name="bl_pdf" id="bl_pdf" class="@error('bl_pdf') is-invalid @enderror" accept="application/pdf" style="margin-top: 8px;" />
                 @error('bl_pdf') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -231,7 +233,7 @@
             <div class="form-group">
                 <label for="apostillamiento_pdf">Apostillamiento (PDF)</label>
                 @if($import->apostillamiento_pdf)
-                    <div><a href="{{ route('imports.view', [$import->id, 'apostillamiento_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a></div>
+                    <div><a href="{{ route('imports.view', [$import->id, 'apostillamiento_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a> <label class="pdf-remove" title="Si lo subió en el campo equivocado: se borra al guardar."><input type="checkbox" name="remove_pdfs[]" value="apostillamiento_pdf"> Quitar este PDF</label></div>
                 @endif
                 <input type="file" name="apostillamiento_pdf" id="apostillamiento_pdf" class="@error('apostillamiento_pdf') is-invalid @enderror" accept="application/pdf" style="margin-top: 8px;" />
                 @error('apostillamiento_pdf') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -253,7 +255,7 @@
             <div class="form-group">
                 <label for="other_documents_pdf">Otros Documentos (PDF)</label>
                 @if($import->other_documents_pdf)
-                    <div><a href="{{ route('imports.view', [$import->id, 'other_documents_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a></div>
+                    <div><a href="{{ route('imports.view', [$import->id, 'other_documents_pdf']) }}" class="file-link" target="_blank"><i class="bi bi-file-pdf me-1"></i>Ver PDF actual</a> <label class="pdf-remove" title="Si lo subió en el campo equivocado: se borra al guardar."><input type="checkbox" name="remove_pdfs[]" value="other_documents_pdf"> Quitar este PDF</label></div>
                 @endif
                 <input type="file" name="other_documents_pdf" id="other_documents_pdf" class="@error('other_documents_pdf') is-invalid @enderror" accept="application/pdf" style="margin-top: 8px;" />
                 @error('other_documents_pdf') <div class="invalid-feedback">{{ $message }}</div> @enderror

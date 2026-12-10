@@ -535,6 +535,15 @@ class ImportController extends Controller
             $data['other_documents_pdf'] = $request->file('other_documents_pdf')->store('imports');
         }
 
+        // "Quitar este PDF" (pedido de Gheidy, 10-dic): borra el documento subido en el campo equivocado.
+        $removedPdfs = [];
+        foreach (array_intersect((array) $request->input('remove_pdfs', []), Import::DOCUMENT_FIELDS) as $field) {
+            if ($import->{$field} && ! $request->hasFile($field)) {
+                $removedPdfs[] = $import->{$field};
+                $data[$field] = null;
+            }
+        }
+
         // Calculate credits
         $credits = null;
         if (isset($data['credit_time']) && !empty($data['credit_time'])) {
@@ -552,6 +561,9 @@ class ImportController extends Controller
             // Liquidaciones al día: crea las que falten y recalcula metros; los costos no se tocan.
             app(\App\Services\ImportLiquidationSync::class)->sync($import);
         });
+        foreach ($removedPdfs as $path) {
+            Storage::delete($path);
+        }
 
         if (Auth::user()->rol === 'admin') {
             return redirect()->route('imports.index')->with('success', 'Importación actualizada correctamente.');
