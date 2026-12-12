@@ -29,6 +29,12 @@ Route::get('/', function () {
 Route::resource('products', ProductController::class);
 Route::resource('warehouses', WarehouseController::class);
 Route::resource('transfer-orders', TransferOrderController::class);
+// Transferencia entre clientes: cajas de una bodega de cliente a otra en Buenaventura, al instante (pedido de Pablo, 11-dic).
+Route::middleware(['auth'])->prefix('transferencias-clientes')->group(function () {
+    Route::get('/', [App\Http\Controllers\ClientTransferController::class, 'index'])->name('client-transfers.index');
+    Route::post('/', [App\Http\Controllers\ClientTransferController::class, 'store'])->name('client-transfers.store');
+    Route::post('{clientTransfer}/anular', [App\Http\Controllers\ClientTransferController::class, 'void'])->name('client-transfers.void');
+});
 
 // IMPORTS MODULE
 use App\Http\Controllers\ImportController;

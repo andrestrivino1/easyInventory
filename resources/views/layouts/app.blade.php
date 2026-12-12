@@ -67,6 +67,10 @@
                 @endif
                 <li><a class="nav-link {{ request()->routeIs('transfer-orders.*') ? 'active' : '' }}" href="{{ route('transfer-orders.index') }}"><i class="bi bi-arrow-left-right"></i>
                         {{ __('common.transferencias') }}</a></li>
+                @if($user && in_array($user->rol, ['admin', 'funcionario'], true))
+                    <li><a class="nav-link {{ request()->routeIs('client-transfers.*') ? 'active' : '' }}" href="{{ route('client-transfers.index') }}"><i class="bi bi-people"></i>
+                            Transferencia entre clientes</a></li>
+                @endif
                 <li><a class="nav-link {{ request()->routeIs('salidas.*') ? 'active' : '' }}" href="{{ route('salidas.index') }}"><i class="bi bi-box-arrow-right"></i>
                         {{ __('common.salidas') }}</a></li>
                 @if($isPabloRojas || $isFuncionario)
