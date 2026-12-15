@@ -168,7 +168,4 @@ return [
     'cerrar' => '关闭',
     'desarrollado_por' => '开发者',
     'derechos_reservados' => '© :year ATRIO。保留所有权利。',
-    'nuestro_grupo_empresarial' => '我们的企业集团',
-    'visitar_sitio' => '访问 :sitio',
-    'visitar_red_jyp' => '访问 Red JYP Group Logistics 网站（在新标签页中打开）',
 ];

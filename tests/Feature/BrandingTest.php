@@ -34,23 +34,6 @@ class BrandingTest extends TestCase
     }
 
     /** @test */
-    public function the_login_and_the_footer_link_to_the_sister_company(): void
-    {
-        $this->get(route('login'))->assertOk()
-            ->assertSee('data-group-company', false)
-            ->assertSee('href="https://redjyplogistics.com"', false)
-            ->assertSee(asset('images/red-jyp.png'), false);
-
-        $admin = User::create([
-            'nombre_completo' => 'Admin', 'name' => 'admin@test.com', 'email' => 'admin@test.com',
-            'rol' => 'admin', 'password' => bcrypt('secret123'),
-        ]);
-        $this->actingAs($admin)->get(route('liquidaciones.index'))->assertOk()
-            ->assertSee('data-group-company', false)
-            ->assertSee('href="https://redjyplogistics.com"', false);
-    }
-
-    /** @test */
     public function the_access_pages_credit_the_developer(): void
     {
         foreach ([route('login'), route('password.request')] as $url) {

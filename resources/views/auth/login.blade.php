@@ -278,7 +278,6 @@
       <button type="submit" class="btn">{{ __('common.ingresar') }}</button>
     </form>
   </div>
-  @include('partials.group-company')
   @include('partials.developer-credit')
   <script>
     document.addEventListener('DOMContentLoaded', function () {
