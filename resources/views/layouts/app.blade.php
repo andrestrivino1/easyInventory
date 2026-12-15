@@ -184,6 +184,7 @@
         <div class="d-flex align-items-center">
             @include('partials.developer-credit')
             <span class="text-muted">&copy; 2026 VIDRIOS J&P S.A.S.</span>
+            @include('partials.group-company', ['compact' => true])
             <a href="#about-system" class="ms-3 text-muted text-decoration-none" title="{{ __('common.acerca_del_sistema') }}"
                 data-bs-toggle="modal" data-bs-target="#about-system" data-about-link><i class="bi bi-info-circle"></i>
                 v{{ config('app.version') }}</a>

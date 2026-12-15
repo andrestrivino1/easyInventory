@@ -172,4 +172,7 @@ return [
     'cerrar' => 'Cerrar',
     'desarrollado_por' => 'Desarrollado por',
     'derechos_reservados' => '© :year ATRIO. Todos los derechos reservados.',
+    'nuestro_grupo_empresarial' => 'Nuestro grupo empresarial',
+    'visitar_sitio' => 'Visitar :sitio',
+    'visitar_red_jyp' => 'Visitar el sitio de Red JYP Group Logistics (se abre en otra pestaña)',
 ];
