@@ -35,7 +35,7 @@ class ImportAllocationTest extends TestCase
         $this->b = $this->containerWarehouse('ARQUIDIAMANTE LOGISER 365');
         $this->product = $this->globalProduct('E3', 'Espejo 3 mm');
         $this->import = $this->import('VJP26-300', now()->addDays(15)->toDateString(), $this->admin->id);
-        $this->import->update(['reception_yard' => 'OPERACIONES JC']);
+        $this->import->update(['reception_yard' => 'OPERACIONES JC', 'delivered_to_transport_at' => now()]);
         $this->container = ImportContainer::create(['import_id' => $this->import->id, 'container_number' => 'MSKU123']);
         $this->item = ImportContainerItem::create([
             'import_container_id' => $this->container->id,

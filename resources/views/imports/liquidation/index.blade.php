@@ -14,6 +14,7 @@
                     <input type="text" class="ei-input" placeholder="Buscar por DO o proveedor" data-ei-filter="#liquidations-table">
                 </div>
             </div>
+            @include('imports.partials.in-transit-toggle', ['toggleRoute' => 'import-liquidations.index', 'noun' => 'importación(es)'])
         </div>
 
         <div class="ei-table-wrap">
@@ -34,7 +35,7 @@
                             $equivalent = $import->containers->sum(fn ($c) => $c->fraction ?: 1);
                         @endphp
                         <tr>
-                            <td class="ei-cell-main ei-nowrap">{{ $import->do_code }}</td>
+                            <td class="ei-cell-main ei-nowrap">{{ $import->do_code }}@if(!$import->isDeliveredToTransport())<div><span class="ei-badge ei-badge-neutral">Sin entregar a transporte</span></div>@endif</td>
                             <td>{{ $import->user->nombre_completo ?? $import->user->email ?? '—' }}</td>
                             <td class="ei-num">{{ rtrim(rtrim(number_format($equivalent, 2, ',', '.'), '0'), ',') }}</td>
                             <td class="ei-nowrap">{{ $import->arrival_date ? \Carbon\Carbon::parse($import->arrival_date)->format('d/m/Y') : '—' }}</td>
@@ -97,7 +98,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="ei-empty"><i class="bi bi-calculator"></i>No hay importaciones.</td></tr>
+                        <tr><td colspan="5" class="ei-empty"><i class="bi bi-calculator"></i>{{ $showInTransit ? 'No hay importaciones.' : 'No hay importaciones entregadas a transporte.' }}</td></tr>
                     @endforelse
                 </tbody>
             </table>

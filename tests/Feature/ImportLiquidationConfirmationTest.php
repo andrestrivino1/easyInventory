@@ -23,6 +23,7 @@ class ImportLiquidationConfirmationTest extends TestCase
     {
         $admin = $this->admin();
         $import = $this->import('VJP26-069', '2026-12-10', $admin->id);
+        $import->update(['delivered_to_transport_at' => now()]);
         $container = ImportContainer::create(['import_id' => $import->id, 'container_number' => 'MSKU1']);
         $item = ImportContainerItem::create([
             'import_container_id' => $container->id, 'product_id' => $this->globalProduct('E3', 'Espejo')->id, 'boxes' => 6, 'sheets_per_box' => 82,

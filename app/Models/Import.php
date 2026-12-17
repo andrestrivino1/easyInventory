@@ -226,6 +226,12 @@ class Import extends Model
         return $this->admin_confirmed_at !== null;
     }
 
+    /** Solo las entregadas a transporte: lo demás todavía viene en camino. */
+    public function scopeDeliveredToTransport($query)
+    {
+        return $query->whereNotNull('delivered_to_transport_at');
+    }
+
     /** Si ya fue marcada como entregada a transporte */
     public function isDeliveredToTransport(): bool
     {

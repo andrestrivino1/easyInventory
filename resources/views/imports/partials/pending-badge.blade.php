@@ -1,5 +1,5 @@
 {{-- Contenedores sin bodega de cliente; se asignan desde el módulo Contenedores. --}}
-@php $pendingContainers = $import->pendingAllocationContainersCount(); @endphp
+@php $pendingContainers = $import->isDeliveredToTransport() ? $import->pendingAllocationContainersCount() : 0; @endphp
 @if($pendingContainers > 0)
     @if(in_array(Auth::user()->rol, ['admin', 'funcionario']))
         <a href="{{ route('containers.index') }}#pendientes-importacion" title="{{ __('common.pendientes_bodega', ['count' => $pendingContainers]) }}: asignar bodega / clientes en Contenedores"

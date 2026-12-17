@@ -34,11 +34,16 @@ class ImportLiquidationController extends Controller
         });
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $imports = Import::with(self::RELATIONS)->orderByDesc('id')->paginate(15);
+        // Se liquida lo ya entregado a transporte; lo que viene en camino solo si se pide (pedido de Pablo, 17-dic).
+        $showInTransit = $request->boolean('en_camino');
+        $imports = Import::with(self::RELATIONS)
+            ->when(! $showInTransit, fn ($q) => $q->deliveredToTransport())
+            ->orderByDesc('id')->paginate(15)->withQueryString();
+        $inTransitCount = Import::whereNull('delivered_to_transport_at')->count();
 
-        return view('imports.liquidation.index', compact('imports'));
+        return view('imports.liquidation.index', compact('imports', 'showInTransit', 'inTransitCount'));
     }
 
     public function edit($id, $number = 1)

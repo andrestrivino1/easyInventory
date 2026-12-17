@@ -18,6 +18,7 @@ class ImportLiquidationTest extends TestCase
     {
         $admin = $this->admin();
         $import = $this->import('VJP26-400', '2026-12-10', $admin->id);
+        $import->update(['delivered_to_transport_at' => now()]);
         $container = ImportContainer::create(['import_id' => $import->id, 'container_number' => 'MSKU123']);
         $items = [];
         foreach ([['E3', 'Espejo 3 mm', 6, 82], ['EG4', 'Espejo gris', 2, 50], ['EP4', 'Espejo pink', 2, 50]] as [$code, $name, $boxes, $sheets]) {

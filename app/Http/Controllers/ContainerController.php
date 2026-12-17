@@ -45,7 +45,12 @@ class ContainerController extends Controller
 
         // Contenedores importados aún sin bodega de cliente (spec 009, US5b).
         $canAllocate = $this->canAllocateImports($user);
-        $pendingImports = $canAllocate ? $this->pendingImportContainers() : collect();
+        // Se reparte lo ya entregado a transporte; lo que viene en camino solo si se pide (pedido de Pablo, 17-dic).
+        $allPending = $canAllocate ? $this->pendingImportContainers() : collect();
+        $showInTransit = $request->boolean('en_camino');
+        [$delivered, $inTransit] = $allPending->partition(fn ($c) => $c->import->isDeliveredToTransport());
+        $pendingImports = $showInTransit ? $allPending : $delivered->values();
+        $inTransitCount = $inTransit->count();
         // Contenedor de stock => contenedor importado, para poder reasignar.
         $importOrigins = $canAllocate
             ? ImportContainerAllocation::whereIn('container_id', $containers->pluck('id'))
@@ -55,7 +60,7 @@ class ContainerController extends Controller
                 ->filter()
             : collect();
 
-        return view('containers.index', compact('containers', 'pendingImports', 'importOrigins', 'canAllocate'));
+        return view('containers.index', compact('containers', 'pendingImports', 'importOrigins', 'canAllocate', 'showInTransit', 'inTransitCount'));
     }
 
     /** Admin y funcionario reparten los contenedores importados entre clientes. */
