@@ -226,10 +226,19 @@ class Import extends Model
         return $this->admin_confirmed_at !== null;
     }
 
-    /** Solo las entregadas a transporte: lo demás todavía viene en camino. */
-    public function scopeDeliveredToTransport($query)
+    /**
+     * Lista para liquidar y repartir: entregada a transporte o confirmada por el
+     * admin (Pablo confirma al pasar la carga al patio). El arribo solo no basta.
+     */
+    public function isReadyToProcess(): bool
     {
-        return $query->whereNotNull('delivered_to_transport_at');
+        return $this->isDeliveredToTransport() || $this->isAdminConfirmed();
+    }
+
+    /** Misma regla que isReadyToProcess(). */
+    public function scopeReadyToProcess($query)
+    {
+        return $query->where(fn ($q) => $q->whereNotNull('delivered_to_transport_at')->orWhereNotNull('admin_confirmed_at'));
     }
 
     /** Si ya fue marcada como entregada a transporte */

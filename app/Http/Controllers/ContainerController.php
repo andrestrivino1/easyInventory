@@ -45,11 +45,11 @@ class ContainerController extends Controller
 
         // Contenedores importados aún sin bodega de cliente (spec 009, US5b).
         $canAllocate = $this->canAllocateImports($user);
-        // Se reparte lo ya entregado a transporte; lo que viene en camino solo si se pide (pedido de Pablo, 17-dic).
+        // Se reparte lo confirmado por el admin o entregado a transporte; lo demás solo si se pide (pedidos de Pablo, 17 y 19-dic).
         $allPending = $canAllocate ? $this->pendingImportContainers() : collect();
         $showInTransit = $request->boolean('en_camino');
-        [$delivered, $inTransit] = $allPending->partition(fn ($c) => $c->import->isDeliveredToTransport());
-        $pendingImports = $showInTransit ? $allPending : $delivered->values();
+        [$ready, $inTransit] = $allPending->partition(fn ($c) => $c->import->isReadyToProcess());
+        $pendingImports = $showInTransit ? $allPending : $ready->values();
         $inTransitCount = $inTransit->count();
         // Contenedor de stock => contenedor importado, para poder reasignar.
         $importOrigins = $canAllocate

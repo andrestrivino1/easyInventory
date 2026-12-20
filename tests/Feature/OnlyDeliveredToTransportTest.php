@@ -8,7 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\BuildsInventoryFixtures;
 use Tests\TestCase;
 
-/** Para liquidar y para repartir solo se muestra lo ya entregado a transporte, no lo que viene en camino (pedido de Pablo, 17-dic). */
+/** Para liquidar y para repartir solo se muestra lo confirmado por el admin o entregado a transporte (pedidos de Pablo, 17 y 19-dic). */
 class OnlyDeliveredToTransportTest extends TestCase
 {
     use RefreshDatabase;
@@ -40,10 +40,10 @@ class OnlyDeliveredToTransportTest extends TestCase
     {
         $this->actingAs($this->admin)->get(route('containers.index'))->assertOk()
             ->assertSee('ENTREGADO1')->assertDontSee('ENCAMINO2')
-            ->assertSee('Ver también 1 contenedor(es) sin entregar');
+            ->assertSee('Ver también 1 contenedor(es) sin confirmar ni entregar');
 
         $this->get(route('containers.index', ['en_camino' => 1]))->assertOk()
-            ->assertSee('ENTREGADO1')->assertSee('ENCAMINO2')->assertSee('Sin entregar a transporte');
+            ->assertSee('ENTREGADO1')->assertSee('ENCAMINO2')->assertSee('Sin confirmar ni entregar');
     }
 
     /** @test */
@@ -51,7 +51,7 @@ class OnlyDeliveredToTransportTest extends TestCase
     {
         $this->actingAs($this->admin)->get(route('import-liquidations.index'))->assertOk()
             ->assertSee('VJP26-501')->assertDontSee('VJP26-502')
-            ->assertSee('Ver también 1 importación(es) sin entregar');
+            ->assertSee('Ver también 1 importación(es) sin confirmar ni entregar');
 
         $this->get(route('import-liquidations.index', ['en_camino' => 1]))->assertOk()
             ->assertSee('VJP26-501')->assertSee('VJP26-502');
@@ -62,7 +62,18 @@ class OnlyDeliveredToTransportTest extends TestCase
     {
         $this->actingAs($this->admin)->post(route('imports.deliver-to-transport', $this->inTransit->id))->assertSessionHas('success');
 
-        $this->get(route('containers.index'))->assertSee('ENCAMINO2')->assertDontSee('sin entregar');
-        $this->get(route('import-liquidations.index'))->assertSee('VJP26-502')->assertDontSee('sin entregar');
+        $this->get(route('containers.index'))->assertSee('ENCAMINO2')->assertDontSee('sin confirmar ni entregar');
+        $this->get(route('import-liquidations.index'))->assertSee('VJP26-502')->assertDontSee('sin confirmar ni entregar');
+    }
+
+    /** @test */
+    public function admin_confirmation_makes_it_appear_in_both_even_without_arrival(): void
+    {
+        $this->inTransit->update(['received_at' => null, 'status' => 'pendiente_por_confirmar']);
+        $this->actingAs($this->admin)->post(route('imports.admin-confirm', $this->inTransit->id))->assertSessionHas('success');
+        $this->assertNull($this->inTransit->fresh()->delivered_to_transport_at);
+
+        $this->get(route('containers.index'))->assertSee('ENCAMINO2')->assertDontSee('sin confirmar ni entregar');
+        $this->get(route('import-liquidations.index'))->assertSee('VJP26-502')->assertDontSee('sin confirmar ni entregar');
     }
 }

@@ -9,7 +9,7 @@
             </div>
         </div>
         @if($pendingImports->isEmpty())
-            <p style="margin:0; padding:14px 16px; font-size:13px; color:var(--ei-text-soft);">No hay contenedores entregados a transporte por repartir.</p>
+            <p style="margin:0; padding:14px 16px; font-size:13px; color:var(--ei-text-soft);">No hay contenedores confirmados o entregados a transporte por repartir.</p>
         @else
         <div class="ei-table-wrap">
             <table class="ei-table">
@@ -39,7 +39,7 @@
                             </td>
                             <td>
                                 <div>{{ $pending->import->do_code }}</div>
-                                @if(!$pending->import->isDeliveredToTransport())<span class="ei-badge ei-badge-neutral">Sin entregar a transporte</span>@endif
+                                @if(!$pending->import->isReadyToProcess())<span class="ei-badge ei-badge-neutral">Sin confirmar ni entregar</span>@endif
                                 <div class="ei-cell-sub">Recepción: {{ $pending->import->reception_yard ?: 'sin definir' }}</div>
                             </td>
                             <td><span class="ei-badge ei-badge-warning">Sin asignar</span></td>

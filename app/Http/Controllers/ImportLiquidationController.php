@@ -36,12 +36,12 @@ class ImportLiquidationController extends Controller
 
     public function index(Request $request)
     {
-        // Se liquida lo ya entregado a transporte; lo que viene en camino solo si se pide (pedido de Pablo, 17-dic).
+        // Se liquida lo confirmado por el admin o entregado a transporte; lo demás solo si se pide (pedidos de Pablo, 17 y 19-dic).
         $showInTransit = $request->boolean('en_camino');
         $imports = Import::with(self::RELATIONS)
-            ->when(! $showInTransit, fn ($q) => $q->deliveredToTransport())
+            ->when(! $showInTransit, fn ($q) => $q->readyToProcess())
             ->orderByDesc('id')->paginate(15)->withQueryString();
-        $inTransitCount = Import::whereNull('delivered_to_transport_at')->count();
+        $inTransitCount = Import::whereNull('delivered_to_transport_at')->whereNull('admin_confirmed_at')->count();
 
         return view('imports.liquidation.index', compact('imports', 'showInTransit', 'inTransitCount'));
     }

@@ -35,7 +35,7 @@
                             $equivalent = $import->containers->sum(fn ($c) => $c->fraction ?: 1);
                         @endphp
                         <tr>
-                            <td class="ei-cell-main ei-nowrap">{{ $import->do_code }}@if(!$import->isDeliveredToTransport())<div><span class="ei-badge ei-badge-neutral">Sin entregar a transporte</span></div>@endif</td>
+                            <td class="ei-cell-main ei-nowrap">{{ $import->do_code }}@if(!$import->isReadyToProcess())<div><span class="ei-badge ei-badge-neutral">Sin confirmar ni entregar</span></div>@endif</td>
                             <td>{{ $import->user->nombre_completo ?? $import->user->email ?? '—' }}</td>
                             <td class="ei-num">{{ rtrim(rtrim(number_format($equivalent, 2, ',', '.'), '0'), ',') }}</td>
                             <td class="ei-nowrap">{{ $import->arrival_date ? \Carbon\Carbon::parse($import->arrival_date)->format('d/m/Y') : '—' }}</td>
@@ -98,7 +98,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="ei-empty"><i class="bi bi-calculator"></i>{{ $showInTransit ? 'No hay importaciones.' : 'No hay importaciones entregadas a transporte.' }}</td></tr>
+                        <tr><td colspan="5" class="ei-empty"><i class="bi bi-calculator"></i>{{ $showInTransit ? 'No hay importaciones.' : 'No hay importaciones confirmadas o entregadas a transporte.' }}</td></tr>
                     @endforelse
                 </tbody>
             </table>
