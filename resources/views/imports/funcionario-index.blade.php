@@ -426,6 +426,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
+// Avisos de las acciones que recargan la página (p. ej. el proceso en puerto).
+@foreach(['success' => 3300, 'error' => 4500] as $flash => $ms)
+    @if(session($flash))
+        document.addEventListener('DOMContentLoaded', () => Swal.fire({ toast: true, position: 'top-end', icon: @json($flash), title: @json(session($flash)), timer: {{ $ms }}, timerProgressBar: true, showConfirmButton: false }));
+    @endif
+@endforeach
 // Mostrar mensaje informativo sobre PDFs omitidos si existe
 document.addEventListener('DOMContentLoaded', function() {
     @if(session('pdfs_omitted_info'))

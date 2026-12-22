@@ -163,6 +163,7 @@ return [
     'fotos' => 'Fotos',
     'alerta_naranja' => 'Llega en 10 días o menos',
     'alerta_roja' => 'Llega en 5 días o menos, o vencida sin arribo',
+    'alerta_nacionalizacion' => 'Arribó y sin nacionalizar: naranja desde el día 3, rojo desde el día 5',
     'sin_resultados' => 'Sin resultados',
     'escriba_para_filtrar' => 'Escriba más para filtrar',
 

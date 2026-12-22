@@ -72,6 +72,9 @@ Route::middleware(['auth'])->group(function () {
     Route::post('imports/{id}/update-arrival', [ImportController::class, 'updateArrival'])->name('imports.update-arrival');
     Route::post('imports/{id}/update-estimated-arrival', [ImportController::class, 'updateEstimatedArrival'])->name('imports.update-estimated-arrival');
     Route::post('imports/{id}/deliver-to-transport', [ImportController::class, 'deliverToTransport'])->name('imports.deliver-to-transport');
+    Route::post('imports/{id}/proceso', [ImportController::class, 'updateProcess'])->name('imports.update-process');
+    Route::get('imports/{id}/recordatorio-nacionalizacion', [App\Http\Controllers\NationalizationReminderController::class, 'create'])->name('imports.nationalization-reminder');
+    Route::post('imports/{id}/recordatorio-nacionalizacion', [App\Http\Controllers\NationalizationReminderController::class, 'send'])->name('imports.nationalization-reminder.send');
     Route::post('imports/{id}/admin-confirm', [ImportController::class, 'adminConfirm'])->name('imports.admin-confirm');
 });
 

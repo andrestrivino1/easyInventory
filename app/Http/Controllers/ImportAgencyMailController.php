@@ -260,7 +260,7 @@ class ImportAgencyMailController extends Controller
     }
 
     /** "MRKU9004715 (40' HC), TGHU1234567" */
-    private static function containerList(Import $import): string
+    public static function containerList(Import $import): string
     {
         return $import->containers
             ->map(fn ($c) => $c->label . ($c->size ? " ({$c->size})" : ''))

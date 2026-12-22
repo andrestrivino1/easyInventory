@@ -41,6 +41,10 @@
     .imp-container-pending { background: #ffc107; color: #212529; border-radius: 4px; padding: 0 6px; font-size: 11px; font-weight: 600; white-space: nowrap; }
     .imp-containers-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 20px; }
     .imp-credit-inline { display: none; margin-top: 6px; }
+    .imp-process { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0 0 12px; }
+    .imp-process li { border: 1px solid var(--ei-border, #e3e7ee); border-radius: 6px; padding: 5px 10px; font-size: 12px; background: #fff; color: var(--ei-muted); }
+    .imp-process li span { display: block; font-weight: 600; }
+    .imp-process li.is-done { border-color: #a7dcb9; background: #ecfdf3; color: var(--ei-text); }
     #imports-table { min-width: 860px; } /* si no cabe, se desplaza hacia el lado en vez de aplastarse */
     @media (max-width: 1200px) { #imports-table { min-width: 760px; } #imports-table td { max-width: 200px; } }
     #imports-table .ei-actions { flex-wrap: nowrap; }
@@ -83,18 +87,32 @@
                     }
                     $isAdminConfirmed = $import->admin_confirmed_at !== null;
                     $alert = $import->arrivalAlertLevel();
+                    // Ya arribó: alerta de nacionalización (naranja desde el día 3, roja desde el 5).
+                    $nationalizationAlert = $import->nationalizationAlertLevel();
+                    $alert = $alert ?? ['reminder' => 'orange', 'overdue' => 'red'][$nationalizationAlert] ?? null;
+                    $daysSinceArrival = $import->daysSinceArrival();
+                    $canProcess = ($isAdmin || $isFuncionario) && $import->actual_arrival_date;
+                    $processData = $canProcess ? [
+                        'url' => route('imports.update-process', $import->id),
+                        'do' => $import->do_code,
+                        'arrival' => \Carbon\Carbon::parse($import->actual_arrival_date)->toDateString(),
+                        'bl' => $import->bl_released_at?->toDateString(),
+                        'nationalized' => $import->nationalized_at?->toDateString(),
+                        'type' => $import->customs_release_type,
+                        'released' => $import->customs_released_at?->toDateString(),
+                    ] : null;
                     $hasItems = $import->containers->flatMap->items->isNotEmpty();
                     // Varias liquidaciones (subpartidas): manda la peor.
                     $liquidationStatus = $hasItems ? \App\Models\ImportLiquidation::importStatus($import) : null;
                     $firstPendingLiquidation = collect($hasItems ? $import->liquidationNumbers() : [1])
                         ->first(fn ($n) => \App\Models\ImportLiquidation::statusFor($import, $n) !== 'liquidada') ?? 1;
                     $daysLeft = $arrivalDate ? now()->startOfDay()->diffInDays($arrivalDate->copy()->startOfDay(), false) : null;
-                    $canNationalize = $isAdmin && $import->status === 'completed' && $progress >= 100 && !$import->nationalized;
+                    $canNationalize = $isAdmin && $import->status === 'completed' && $progress >= 100 && !$import->isNationalized() && !$canProcess;
                     // Admin y funcionario pueden corregir siempre; el proveedor solo antes de la confirmación del admin.
                     $canEdit = $isAdmin || $isFuncionario || ($isImporter && !$isAdminConfirmed);
                     // Ya arribó si el funcionario confirmó el arribo, el admin confirmó la importación o está nacionalizada.
                     $arrivalPending = !$import->hasArrived();
-                    $deliveryPending = !$import->nationalized && $import->status === 'recibido' && !$import->delivered_to_transport_at;
+                    $deliveryPending = $import->status === 'recibido' && !$import->delivered_to_transport_at;
 
                     // Acción principal: lo siguiente que le toca hacer a este rol.
                     $primary = null;
@@ -108,6 +126,8 @@
                     } elseif ($isFuncionario) {
                         if ($arrivalPending) {
                             $primary = 'arrival';
+                        } elseif ($canProcess && $import->isAwaitingNationalization()) {
+                            $primary = 'process';
                         } elseif ($deliveryPending) {
                             $primary = 'deliver';
                         }
@@ -151,6 +171,9 @@
                     if ($showLiquidation && $hasItems && !in_array($primary, ['liquidate', 'view-liquidation'])) $menu[] = 'liquidation';
                     // Mientras no haya llegado, el funcionario puede correr la fecha estimada si se atrasa.
                     if ($isFuncionario && $arrivalPending) $menu[] = 'estimated';
+                    if ($canProcess && $primary !== 'process') $menu[] = 'process';
+                    if ($canProcess && $nationalizationAlert) $menu[] = 'reminder';
+                    if ($isFuncionario && $deliveryPending && $primary !== 'deliver') $menu[] = 'deliver';
                     if ($canReport) $menu[] = 'report';
                     if ($isAdmin || $isFuncionario) $menu[] = 'agency';
                     if ($isAdmin && !$isAdminConfirmed && $primary !== 'confirm') $menu[] = 'confirm';
@@ -181,8 +204,20 @@
                     </td>
                     <td>
                         <span class="ei-badge ei-badge-{{ $statusTone }}">{{ $statusText }}</span>
-                        @if($import->nationalized)
-                            <div><span class="ei-badge ei-badge-success" style="margin-top:4px;"><i class="bi bi-flag"></i> Nacionalizada</span></div>
+                        @if($import->isNationalized())
+                            <div><span class="ei-badge ei-badge-success" style="margin-top:4px;"><i class="bi bi-flag"></i> Nacionalizada{{ $import->nationalized_at ? ' ' . $import->nationalized_at->format('d/m') : '' }}</span></div>
+                            @if($import->customs_release_type)
+                                <div class="ei-cell-sub" style="margin-top:4px;"><i class="bi bi-box-arrow-right"></i> Salió {{ mb_strtolower(\App\Models\Import::CUSTOMS_RELEASE_TYPES[$import->customs_release_type] ?? $import->customs_release_type) }}{{ $import->customs_released_at ? ' ' . $import->customs_released_at->format('d/m') : '' }}</div>
+                            @endif
+                        @elseif($nationalizationAlert === 'overdue')
+                            <div><span class="ei-badge ei-badge-danger" style="margin-top:4px;" title="Arribó hace {{ $daysSinceArrival }} días calendario y la agencia no la ha nacionalizado"><i class="bi bi-exclamation-octagon"></i> Sin nacionalizar · {{ $daysSinceArrival }} días</span></div>
+                        @elseif($nationalizationAlert === 'reminder')
+                            <div><span class="ei-badge ei-badge-warning" style="margin-top:4px;" title="La agencia tiene 3 días para nacionalizar; a los 5 se vence"><i class="bi bi-hourglass-split"></i> Por nacionalizar · día {{ $daysSinceArrival }}</span></div>
+                        @elseif($import->isAwaitingNationalization())
+                            <div class="ei-cell-sub" style="margin-top:4px;"><i class="bi bi-hourglass"></i> Por nacionalizar · día {{ $daysSinceArrival }}</div>
+                        @endif
+                        @if($import->bl_released_at && !$import->isNationalized())
+                            <div class="ei-cell-sub" style="margin-top:4px;"><i class="bi bi-unlock"></i> BL liberado {{ $import->bl_released_at->format('d/m') }}</div>
                         @endif
                         @if($isAdminConfirmed)
                             <div class="ei-cell-sub" style="margin-top:4px;"><i class="bi bi-check-circle-fill"></i> Confirmada por admin</div>
@@ -233,6 +268,9 @@
                                 @case('arrival')
                                     <button type="button" class="ei-btn ei-btn-primary ei-btn-sm" title="Confirmar arribo" onclick="openUpdateModal({{ $import->id }}, '{{ $import->do_code }}')"><i class="bi bi-box-arrow-in-down"></i> <span class="imp-btn-text imp-btn-keep">Confirmar arribo</span></button>
                                     @break
+                                @case('process')
+                                    <button type="button" class="ei-btn ei-btn-primary ei-btn-sm" title="Fechas de liberación del BL, nacionalización y salida" onclick="openProcessModal(this)" data-process='@json($processData)'><i class="bi bi-flag"></i> <span class="imp-btn-text imp-btn-keep">Nacionalización</span></button>
+                                    @break
                                 @case('deliver')
                                     <button type="button" class="ei-btn ei-btn-primary ei-btn-sm" title="Entregado a transporte" onclick="openDeliverTransportModal({{ $import->id }}, '{{ $import->do_code }}')"><i class="bi bi-truck"></i> <span class="imp-btn-text">Entregado a transporte</span></button>
                                     @break
@@ -260,6 +298,15 @@
                                                     @break
                                                 @case('estimated')
                                                     <li><button type="button" class="dropdown-item" onclick="openUpdateEstimatedModal({{ $import->id }}, '{{ $import->do_code }}', '{{ $arrivalDate ? $arrivalDate->format('Y-m-d') : '' }}')"><i class="bi bi-calendar-event"></i> Actualizar fecha estimada</button></li>
+                                                    @break
+                                                @case('process')
+                                                    <li><button type="button" class="dropdown-item" onclick="openProcessModal(this)" data-process='@json($processData)'><i class="bi bi-flag"></i> Proceso: BL, nacionalización y salida</button></li>
+                                                    @break
+                                                @case('reminder')
+                                                    <li><a class="dropdown-item" href="{{ route('imports.nationalization-reminder', $import->id) }}"><i class="bi bi-envelope-exclamation"></i> Recordatorio de nacionalización</a></li>
+                                                    @break
+                                                @case('deliver')
+                                                    <li><button type="button" class="dropdown-item" onclick="openDeliverTransportModal({{ $import->id }}, '{{ $import->do_code }}')"><i class="bi bi-truck"></i> Entregado a transporte</button></li>
                                                     @break
                                                 @case('agency')
                                                     <li><a class="dropdown-item" href="{{ route('imports.agency-mail', $import->id) }}"><i class="bi bi-send"></i> Enviar a la agencia</a></li>
@@ -314,6 +361,31 @@
                             <div><dt>Creada</dt><dd>{{ $import->created_at ? $import->created_at->format('d/m/Y H:i') : '—' }}</dd></div>
                             <div><dt>Avance del tránsito</dt><dd>{{ round($progress) }}%</dd></div>
                         </dl>
+
+                        @if($import->actual_arrival_date)
+                            @php
+                                $releaseLabel = $import->customs_release_type
+                                    ? 'Salió ' . mb_strtolower(\App\Models\Import::CUSTOMS_RELEASE_TYPES[$import->customs_release_type] ?? $import->customs_release_type)
+                                    : 'Salida (automática o física)';
+                                $processSteps = [
+                                    ['Arribo', \Carbon\Carbon::parse($import->actual_arrival_date)],
+                                    ['Liberación del BL', $import->bl_released_at],
+                                    ['Nacionalización', $import->nationalized_at, $import->isNationalized()],
+                                    [$releaseLabel, $import->customs_released_at, (bool) $import->customs_release_type],
+                                    ['Entrega a transporte', $import->delivered_to_transport_at],
+                                ];
+                            @endphp
+                            <h6>Proceso en puerto</h6>
+                            <ol class="imp-process">
+                                @foreach($processSteps as $step)
+                                    @php $done = $step[1] || ($step[2] ?? false); @endphp
+                                    <li class="{{ $done ? 'is-done' : '' }}">
+                                        <span>{{ $step[0] }}</span>
+                                        <small>{{ $step[1] ? $step[1]->format('d/m/Y') : ($done ? 'sin fecha' : '—') }}</small>
+                                    </li>
+                                @endforeach
+                            </ol>
+                        @endif
 
                         @if($import->containers->isNotEmpty())
                             <h6>Contenedores</h6>
@@ -377,3 +449,62 @@ document.addEventListener('click', function (e) {
     detail.hidden = !open;
 });
 </script>
+
+@if($isAdmin || $isFuncionario)
+{{-- Proceso en puerto: fechas manuales de liberación del BL, nacionalización y salida (pedido de Heidy, 21-dic). --}}
+<div class="modal fade" id="processModal" tabindex="-1" aria-labelledby="processModalTitle">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" id="processForm">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title" id="processModalTitle">Proceso en puerto</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="ei-cell-sub" style="margin-top:0;">Arribó el <strong id="processArrival"></strong>. La agencia tiene 3 días para nacionalizar; a los 5 días calendario la importación sale en rojo. Deje en blanco lo que aún no ha pasado.</p>
+                    <div class="mb-3">
+                        <label class="form-label" for="process_bl">Liberación del BL</label>
+                        <input type="date" class="form-control" name="bl_released_at" id="process_bl" max="{{ now()->toDateString() }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="process_nationalized">Nacionalización</label>
+                        <input type="date" class="form-control" name="nationalized_at" id="process_nationalized" max="{{ now()->toDateString() }}">
+                    </div>
+                    <div class="mb-3">
+                        <span class="form-label d-block">Salida del puerto</span>
+                        @foreach(\App\Models\Import::CUSTOMS_RELEASE_TYPES as $value => $label)
+                            <label class="me-3"><input type="radio" name="customs_release_type" value="{{ $value }}"> {{ $label }}</label>
+                        @endforeach
+                        <label class="me-3"><input type="radio" name="customs_release_type" value=""> Aún no sale</label>
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label" for="process_released">Fecha de salida</label>
+                        <input type="date" class="form-control" name="customs_released_at" id="process_released" max="{{ now()->toDateString() }}">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="ei-btn ei-btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="ei-btn ei-btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+function openProcessModal(button) {
+    const d = JSON.parse(button.dataset.process);
+    const form = document.getElementById('processForm');
+    const fmt = (iso) => iso ? iso.split('-').reverse().join('/') : '';
+    form.action = d.url;
+    document.getElementById('processModalTitle').textContent = 'Proceso en puerto · ' + d.do;
+    document.getElementById('processArrival').textContent = fmt(d.arrival);
+    ['process_bl', 'process_nationalized', 'process_released'].forEach(id => document.getElementById(id).min = d.arrival);
+    document.getElementById('process_bl').value = d.bl || '';
+    document.getElementById('process_nationalized').value = d.nationalized || '';
+    document.getElementById('process_released').value = d.released || '';
+    form.querySelectorAll('input[name="customs_release_type"]').forEach(r => r.checked = r.value === (d.type || ''));
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('processModal')).show();
+}
+</script>
+@endif

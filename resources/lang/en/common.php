@@ -159,6 +159,7 @@ return [
     'fotos' => 'Photos',
     'alerta_naranja' => 'Arrives in 10 days or less',
     'alerta_roja' => 'Arrives in 5 days or less, or overdue',
+    'alerta_nacionalizacion' => 'Arrived, not yet cleared by customs: orange from day 3, red from day 5',
     'sin_resultados' => 'No results',
     'escriba_para_filtrar' => 'Type more to filter',
 

@@ -73,6 +73,10 @@ class Import extends Model
         'departure_date',
         'arrival_date',
         'actual_arrival_date',
+        'bl_released_at',
+        'nationalized_at',
+        'customs_release_type',
+        'customs_released_at',
         'received_at',
         'status',
         'nationalized',
@@ -106,6 +110,9 @@ class Import extends Model
     protected $casts = [
         'delivered_to_transport_at' => 'datetime',
         'admin_confirmed_at' => 'datetime',
+        'bl_released_at' => 'date',
+        'nationalized_at' => 'date',
+        'customs_released_at' => 'date',
     ];
 
     public function user()
@@ -139,6 +146,13 @@ class Import extends Model
 
     public const ALERT_ORANGE_DAYS = 10;
     public const ALERT_RED_DAYS = 5;
+
+    /** Nacionalización: la agencia tiene 3 días; a los 5 días calendario desde el arribo, vencida. */
+    public const NATIONALIZATION_REMINDER_DAYS = 3;
+    public const NATIONALIZATION_OVERDUE_DAYS = 5;
+
+    /** Cómo sale la carga del puerto después de nacionalizar. */
+    public const CUSTOMS_RELEASE_TYPES = ['automatico' => 'Automático', 'fisico' => 'Físico'];
 
     /**
      * Bodegas de recepción (patio/agencia donde se descarga). Lista fija: no son
@@ -217,7 +231,70 @@ class Import extends Model
             || $this->actual_arrival_date
             || $this->received_at
             || $this->isAdminConfirmed()
-            || $this->nationalized;
+            || $this->isNationalized();
+    }
+
+    /** Si ya se nacionalizó (con fecha, o marcada con el botón antiguo sin fecha). */
+    public function isNationalized(): bool
+    {
+        return (bool) $this->nationalized || $this->nationalized_at !== null;
+    }
+
+    /**
+     * Días calendario desde el arribo real. Null si aún no ha arribado.
+     */
+    public function daysSinceArrival(): ?int
+    {
+        if (! $this->actual_arrival_date) {
+            return null;
+        }
+
+        return (int) \Carbon\Carbon::parse($this->actual_arrival_date)->startOfDay()->diffInDays(now()->startOfDay(), false);
+    }
+
+    /**
+     * La carga arribó y la agencia aún no la nacionaliza. Si ya se entregó a
+     * transporte o el admin la confirmó, ya pasó la nacionalización aunque no
+     * tenga la fecha (importaciones de antes de este seguimiento).
+     */
+    public function isAwaitingNationalization(): bool
+    {
+        return $this->actual_arrival_date !== null
+            && ! $this->isNationalized()
+            && ! $this->isDeliveredToTransport()
+            && ! $this->isAdminConfirmed();
+    }
+
+    /**
+     * Alerta de nacionalización (pedido de Heidy, 21-dic), en días calendario desde el arribo:
+     * 'reminder' desde el día 3 (plazo de la agencia) y 'overdue' desde el día 5.
+     */
+    public function nationalizationAlertLevel(): ?string
+    {
+        if (! $this->isAwaitingNationalization()) {
+            return null;
+        }
+
+        $days = $this->daysSinceArrival();
+        if ($days >= self::NATIONALIZATION_OVERDUE_DAYS) {
+            return 'overdue';
+        }
+
+        return $days >= self::NATIONALIZATION_REMINDER_DAYS ? 'reminder' : null;
+    }
+
+    /** Importaciones con alerta de nacionalización, de la más atrasada a la más reciente. */
+    public static function nationalizationAlerts()
+    {
+        return static::query()
+            ->whereNotNull('actual_arrival_date')
+            ->whereDate('actual_arrival_date', '<=', now()->subDays(self::NATIONALIZATION_REMINDER_DAYS)->toDateString())
+            ->where(fn ($q) => $q->where('nationalized', false)->orWhereNull('nationalized'))
+            ->whereNull('nationalized_at')
+            ->whereNull('delivered_to_transport_at')
+            ->whereNull('admin_confirmed_at')
+            ->orderBy('actual_arrival_date')
+            ->get(['id', 'do_code', 'actual_arrival_date', 'nationalized', 'nationalized_at', 'delivered_to_transport_at', 'admin_confirmed_at']);
     }
 
     /** Si el admin ya confirmó esta importación (va al final del listado y se deshabilita) */

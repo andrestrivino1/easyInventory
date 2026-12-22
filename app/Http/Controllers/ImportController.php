@@ -1972,6 +1972,83 @@ class ImportController extends Controller
         return redirect()->back()->with('success', 'Marcado como entregado a transporte correctamente.');
     }
 
+    /**
+     * FUNCIONARIO/ADMIN: seguimiento del proceso en puerto (pedido de Heidy, 21-dic).
+     * Fechas manuales: liberación del BL, nacionalización y salida automática o física.
+     * Con la fecha de nacionalización se apaga la alerta de los 5 días.
+     */
+    public function updateProcess(Request $request, $id)
+    {
+        if (!in_array(Auth::user()->rol, ['funcionario', 'admin'])) {
+            abort(403);
+        }
+
+        $import = Import::findOrFail($id);
+
+        if (!$import->actual_arrival_date) {
+            return redirect()->back()->with('error', "Confirme primero el arribo de {$import->do_code}.");
+        }
+
+        // Los errores salen como aviso (la ventana está en el listado, sin espacio para errores por campo).
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'bl_released_at' => 'nullable|date|before_or_equal:today',
+            'nationalized_at' => 'nullable|date|before_or_equal:today',
+            'customs_release_type' => 'nullable|in:' . implode(',', array_keys(Import::CUSTOMS_RELEASE_TYPES)),
+            'customs_released_at' => 'nullable|date|before_or_equal:today',
+        ], [
+            '*.before_or_equal' => 'Las fechas del proceso no pueden ser futuras.',
+            'customs_release_type.in' => 'Elija si la salida fue automática o física.',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->errors()->first());
+        }
+        $data = $validator->validated();
+
+        // Cada etapa va después de la anterior.
+        $steps = [
+            'actual_arrival_date' => 'el arribo',
+            'bl_released_at' => 'la liberación del BL',
+            'nationalized_at' => 'la nacionalización',
+            'customs_released_at' => 'la salida',
+        ];
+        $dates = ['actual_arrival_date' => $import->actual_arrival_date] + array_intersect_key($data, $steps);
+        $previous = null;
+        foreach ($steps as $field => $label) {
+            if (empty($dates[$field])) {
+                continue;
+            }
+            if ($previous && \Carbon\Carbon::parse($dates[$field])->lt(\Carbon\Carbon::parse($dates[$previous]))) {
+                return redirect()->back()->withInput()
+                    ->with('error', str_replace('de el ', 'del ', ucfirst($label) . ' no puede ser antes de ' . $steps[$previous] . '.'));
+            }
+            $previous = $field;
+        }
+
+        if (!empty($data['customs_released_at']) && empty($data['customs_release_type'])) {
+            return redirect()->back()->withInput()->with('error', 'Indique si la salida fue automática o física.');
+        }
+        if ((!empty($data['customs_release_type']) || !empty($data['customs_released_at'])) && empty($data['nationalized_at']) && !$import->nationalized) {
+            return redirect()->back()->withInput()->with('error', 'La salida va después de la nacionalización: ponga primero esa fecha.');
+        }
+
+        $update = [
+            'bl_released_at' => $data['bl_released_at'] ?? null,
+            'nationalized_at' => $data['nationalized_at'] ?? null,
+            'customs_release_type' => $data['customs_release_type'] ?? null,
+            'customs_released_at' => $data['customs_released_at'] ?? null,
+        ];
+        if (!empty($data['nationalized_at'])) {
+            $update['nationalized'] = true;
+        } elseif ($import->nationalized_at) {
+            // Se borró la fecha: deja de estar nacionalizada.
+            $update['nationalized'] = false;
+        }
+
+        $import->update($update);
+
+        return redirect()->back()->with('success', "Proceso de {$import->do_code} actualizado.");
+    }
+
     // ADMIN: Confirmar importación (pasa al final del listado y queda deshabilitada)
     public function adminConfirm($id)
     {
@@ -2052,6 +2129,7 @@ class ImportController extends Controller
         // Al nacionalizar, asegurar que el estado sea 'completed' (ya que nacionalizada significa que llegó)
         $import->update([
             'nationalized' => true,
+            'nationalized_at' => $import->nationalized_at ?? now()->toDateString(),
             'status' => 'completed', // Asegurar que esté como completado
         ]);
 
