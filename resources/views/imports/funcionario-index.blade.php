@@ -188,7 +188,7 @@
     .btn-update-arrival:hover {
         background: #218838;
     }
-    .modal {
+    .fn-modal {
         display: none;
         position: fixed;
         z-index: 1000;
@@ -198,7 +198,7 @@
         height: 100%;
         background-color: rgba(0,0,0,0.5);
     }
-    .modal-content {
+    .fn-modal-content {
         background-color: white;
         margin: 10% auto;
         padding: 25px;
@@ -206,12 +206,12 @@
         width: 500px;
         max-width: 90%;
     }
-    .modal-header {
+    .fn-modal-header {
         margin-bottom: 20px;
         padding-bottom: 15px;
         border-bottom: 2px solid #e0e0e0;
     }
-    .modal-header h3 {
+    .fn-modal-header h3 {
         margin: 0;
         color: #222;
     }
@@ -344,9 +344,9 @@
 </div>
 
 <!-- Modal Confirmar Arribo -->
-<div id="updateModal" class="modal">
-    <div class="modal-content">
-        <div class="modal-header">
+<div id="updateModal" class="fn-modal">
+    <div class="fn-modal-content">
+        <div class="fn-modal-header">
             <h3>Confirmar Arribo</h3>
         </div>
         <form id="updateArrivalForm" method="POST">
@@ -375,9 +375,9 @@
 </div>
 
 <!-- Modal Entregado a transporte -->
-<div id="deliverTransportModal" class="modal">
-    <div class="modal-content">
-        <div class="modal-header">
+<div id="deliverTransportModal" class="fn-modal">
+    <div class="fn-modal-content">
+        <div class="fn-modal-header">
             <h3>Entregado a transporte</h3>
         </div>
         <form id="deliverTransportForm" method="POST">
@@ -402,9 +402,9 @@
 </div>
 
 <!-- Modal para actualizar fecha estimada de llegada -->
-<div id="updateEstimatedModal" class="modal">
-    <div class="modal-content">
-        <div class="modal-header">
+<div id="updateEstimatedModal" class="fn-modal">
+    <div class="fn-modal-content">
+        <div class="fn-modal-header">
             <h3>Actualizar Fecha Estimada de Llegada</h3>
         </div>
         <form id="updateEstimatedArrivalForm" method="POST" action="">
