@@ -297,6 +297,15 @@ class Import extends Model
             ->get(['id', 'do_code', 'actual_arrival_date', 'nationalized', 'nationalized_at', 'delivered_to_transport_at', 'admin_confirmed_at']);
     }
 
+    /**
+     * Salió del puerto con revisión física (pedido de Heidy, 22-dic): queda en rojo
+     * para tenerla presente hasta que se entrega a transporte o el admin la confirma.
+     */
+    public function hasPendingPhysicalRelease(): bool
+    {
+        return $this->customs_release_type === 'fisico' && ! $this->isReadyToProcess();
+    }
+
     /** Si el admin ya confirmó esta importación (va al final del listado y se deshabilita) */
     public function isAdminConfirmed(): bool
     {

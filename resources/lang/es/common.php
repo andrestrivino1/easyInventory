@@ -164,6 +164,7 @@ return [
     'alerta_naranja' => 'Llega en 10 días o menos',
     'alerta_roja' => 'Llega en 5 días o menos, o vencida sin arribo',
     'alerta_nacionalizacion' => 'Arribó y sin nacionalizar: naranja desde el día 3, rojo desde el día 5',
+    'alerta_salida_fisica' => 'Salió físico: rojo hasta entregarla a transporte',
     'sin_resultados' => 'Sin resultados',
     'escriba_para_filtrar' => 'Escriba más para filtrar',
 

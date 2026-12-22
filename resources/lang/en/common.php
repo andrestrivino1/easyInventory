@@ -160,6 +160,7 @@ return [
     'alerta_naranja' => 'Arrives in 10 days or less',
     'alerta_roja' => 'Arrives in 5 days or less, or overdue',
     'alerta_nacionalizacion' => 'Arrived, not yet cleared by customs: orange from day 3, red from day 5',
+    'alerta_salida_fisica' => 'Physical customs release: red until handed to transport',
     'sin_resultados' => 'No results',
     'escriba_para_filtrar' => 'Type more to filter',
 

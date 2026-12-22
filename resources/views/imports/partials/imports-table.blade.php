@@ -90,6 +90,9 @@
                     // Ya arribó: alerta de nacionalización (naranja desde el día 3, roja desde el 5).
                     $nationalizationAlert = $import->nationalizationAlertLevel();
                     $alert = $alert ?? ['reminder' => 'orange', 'overdue' => 'red'][$nationalizationAlert] ?? null;
+                    // Salida física: en rojo hasta entregarla a transporte o que el admin la confirme.
+                    $physicalRelease = $import->hasPendingPhysicalRelease();
+                    $alert = $alert ?? ($physicalRelease ? 'red' : null);
                     $daysSinceArrival = $import->daysSinceArrival();
                     $canProcess = ($isAdmin || $isFuncionario) && $import->actual_arrival_date;
                     $processData = $canProcess ? [
@@ -206,7 +209,9 @@
                         <span class="ei-badge ei-badge-{{ $statusTone }}">{{ $statusText }}</span>
                         @if($import->isNationalized())
                             <div><span class="ei-badge ei-badge-success" style="margin-top:4px;"><i class="bi bi-flag"></i> Nacionalizada{{ $import->nationalized_at ? ' ' . $import->nationalized_at->format('d/m') : '' }}</span></div>
-                            @if($import->customs_release_type)
+                            @if($physicalRelease)
+                                <div><span class="ei-badge ei-badge-danger" style="margin-top:4px;" title="Salió con revisión física; sigue en rojo hasta entregarla a transporte"><i class="bi bi-box-arrow-right"></i> Salió físico{{ $import->customs_released_at ? ' ' . $import->customs_released_at->format('d/m') : '' }}</span></div>
+                            @elseif($import->customs_release_type)
                                 <div class="ei-cell-sub" style="margin-top:4px;"><i class="bi bi-box-arrow-right"></i> Salió {{ mb_strtolower(\App\Models\Import::CUSTOMS_RELEASE_TYPES[$import->customs_release_type] ?? $import->customs_release_type) }}{{ $import->customs_released_at ? ' ' . $import->customs_released_at->format('d/m') : '' }}</div>
                             @endif
                         @elseif($nationalizationAlert === 'overdue')

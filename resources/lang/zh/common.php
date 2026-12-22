@@ -160,6 +160,7 @@ return [
     'alerta_naranja' => '10天内到达',
     'alerta_roja' => '5天内到达或已逾期',
     'alerta_nacionalizacion' => '已到港未清关：第3天起橙色，第5天起红色',
+    'alerta_salida_fisica' => '查验放行：交付运输前显示红色',
     'sin_resultados' => '没有结果',
     'escriba_para_filtrar' => '输入更多以筛选',
 

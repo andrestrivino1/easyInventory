@@ -133,4 +133,37 @@ class NationalizationProcessTest extends TestCase
             ->assertSessionHas('error');
         $this->assertNull($pending->fresh()->nationalized_at);
     }
+
+    /**
+     * Salida física (pedido de Heidy, 22-dic): la importación queda en rojo para
+     * tenerla presente hasta que se entrega a transporte o el admin la confirma.
+     */
+    /** @test */
+    public function a_physical_release_stays_red_until_delivered_or_confirmed(): void
+    {
+        $physical = $this->arrived('VJP26-651', 2);
+        $automatic = $this->arrived('VJP26-652', 2);
+        $process = fn ($type) => ['nationalized_at' => now()->subDay()->toDateString(), 'customs_release_type' => $type, 'customs_released_at' => now()->toDateString()];
+        $this->actingAs($this->funcionario)->post(route('imports.update-process', $physical->id), $process('fisico'))->assertSessionHas('success');
+        $this->post(route('imports.update-process', $automatic->id), $process('automatico'))->assertSessionHas('success');
+
+        $page = $this->get(route('imports.funcionario-index'))->assertOk()->getContent();
+        $this->assertSame('red', $this->rowAlert($page, 'VJP26-651'));
+        $this->assertNull($this->rowAlert($page, 'VJP26-652'));
+
+        $physical->update(['delivered_to_transport_at' => now()]);
+        $this->assertNull($this->rowAlert($this->get(route('imports.funcionario-index'))->getContent(), 'VJP26-651'));
+    }
+
+    /** Color de alerta de la fila de la importación en la tabla, o null si no tiene. */
+    private function rowAlert(string $html, string $do): ?string
+    {
+        preg_match_all('/<tr class="imp-row([^"]*)">(.*?)<\/tr>/s', $html, $rows, PREG_SET_ORDER);
+        foreach ($rows as $row) {
+            if (str_contains($row[2], $do)) {
+                return preg_match('/row-alert-(\w+)/', $row[1], $m) ? $m[1] : null;
+            }
+        }
+        $this->fail("No se encontró la fila de {$do}");
+    }
 }

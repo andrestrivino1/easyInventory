@@ -53,4 +53,5 @@
     <span><i style="background:#fff7e6; border-left:4px solid #f59e0b;"></i>{{ __('common.alerta_naranja') }}</span>
     <span><i style="background:#fdecec; border-left:4px solid #dc2626;"></i>{{ __('common.alerta_roja') }}</span>
     <span><i style="background:#fdecec; border-left:4px solid #dc2626;"></i>{{ __('common.alerta_nacionalizacion') }}</span>
+    <span><i style="background:#fdecec; border-left:4px solid #dc2626;"></i>{{ __('common.alerta_salida_fisica') }}</span>
 </div>
