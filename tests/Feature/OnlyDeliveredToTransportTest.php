@@ -51,7 +51,9 @@ class OnlyDeliveredToTransportTest extends TestCase
     {
         $this->actingAs($this->admin)->get(route('import-liquidations.index'))->assertOk()
             ->assertSee('VJP26-501')->assertDontSee('VJP26-502')
-            ->assertSee('Ver también 1 importación(es) sin confirmar ni entregar');
+            ->assertSee('Ver también 1 importación(es) sin confirmar ni entregar')
+            // El material de cada liquidación se ve en la lista (pedido de Pablo, 22-dic).
+            ->assertSee('Espejo 3 mm <small>· 6 cajas</small>', false);
 
         $this->get(route('import-liquidations.index', ['en_camino' => 1]))->assertOk()
             ->assertSee('VJP26-501')->assertSee('VJP26-502');

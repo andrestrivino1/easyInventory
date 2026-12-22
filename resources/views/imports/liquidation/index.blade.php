@@ -3,6 +3,12 @@
 @section('content')
 @include('partials.flash-toasts')
 
+<style>
+    .liq-materials { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+    .liq-materials span { background: var(--ei-primary-soft, #eaf1fb); color: var(--ei-text, #1f2937); border-radius: 6px; padding: 2px 8px; font-size: 12px; }
+    .liq-materials small { color: var(--ei-muted); }
+</style>
+
 <div class="ei-page" style="max-width:1200px;">
     <x-page-header title="Liquidación importación" subtitle="Costo final por lámina de cada importación y subpartida (FOB, flete, seguro, TRM y nacionalización)." />
 
@@ -11,7 +17,7 @@
             <div class="ei-field ei-grow" style="max-width:420px;">
                 <div class="ei-search">
                     <i class="bi bi-search"></i>
-                    <input type="text" class="ei-input" placeholder="Buscar por DO o proveedor" data-ei-filter="#liquidations-table">
+                    <input type="text" class="ei-input" placeholder="Buscar por DO, proveedor o material" data-ei-filter="#liquidations-table">
                 </div>
             </div>
             @include('imports.partials.in-transit-toggle', ['toggleRoute' => 'import-liquidations.index', 'noun' => 'importación(es)'])
@@ -55,6 +61,12 @@
                                             $status = \App\Models\ImportLiquidation::statusFor($import, $number);
                                             $total = data_get($liquidation, 'calculated_snapshot.result.totals.total');
                                             $divider = $loop->last ? '' : 'border-bottom:1px dashed var(--ei-border);';
+                                            // Material de esta liquidación (pedido de Pablo, 22-dic): saber de una qué se va a liquidar.
+                                            $materials = $import->containers->flatMap->items
+                                                ->filter(fn ($item) => ((int) $item->liquidation_number ?: 1) === $number)
+                                                ->groupBy('product_id')
+                                                ->map(fn ($items) => ['name' => $items->first()->product->nombre ?? 'Sin referencia', 'boxes' => $items->sum('boxes')])
+                                                ->sortBy('name');
                                         @endphp
                                         <div class="ei-actions" style="justify-content:space-between; flex-wrap:wrap; padding:4px 0; {{ $divider }}">
                                             <div>
@@ -67,6 +79,13 @@
                                                     <span class="ei-badge ei-badge-warning">Cambió desde la última liquidación</span>
                                                 @else
                                                     <span class="ei-badge ei-badge-info">Sin liquidar</span>
+                                                @endif
+                                                @if($materials->isNotEmpty())
+                                                    <div class="liq-materials">
+                                                        @foreach($materials as $material)
+                                                            <span>{{ $material['name'] }} <small>· {{ number_format($material['boxes'], 0, ',', '.') }} {{ $material['boxes'] == 1 ? 'caja' : 'cajas' }}</small></span>
+                                                        @endforeach
+                                                    </div>
                                                 @endif
                                                 @if($liquidation && $liquidation->calculated_at)
                                                     <div class="ei-cell-sub">
