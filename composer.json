@@ -23,11 +23,13 @@
     "require-dev": {
         "facade/ignition": "^2.5",
         "fakerphp/faker": "^1.9.1",
+        "infection/infection": "^0.29.11",
         "laravel/breeze": "^1.10",
         "laravel/pint": "^1.0",
         "laravel/sail": "^1.0.1",
         "mockery/mockery": "^1.4.4",
         "nunomaduro/collision": "^5.10",
+        "phpmd/phpmd": "^2.15",
         "phpunit/phpunit": "^9.5.10"
     },
     "autoload": {
@@ -67,7 +69,10 @@
     "config": {
         "optimize-autoloader": true,
         "preferred-install": "dist",
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {
+            "infection/extension-installer": false
+        }
     },
     "minimum-stability": "dev",
     "prefer-stable": true
