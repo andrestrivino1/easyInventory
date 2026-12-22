@@ -62,6 +62,9 @@
                 <div class="ei-field">
                     <label for="nr-subject">Asunto</label>
                     <input type="text" id="nr-subject" name="subject" class="ei-input" required maxlength="255" value="{{ old('subject', $subject) }}">
+                    @if($thread)
+                        <div class="ei-cell-sub" style="margin-top:4px;"><i class="bi bi-reply"></i> Se envía en el mismo hilo del correo de documentos del {{ $thread->created_at->format('d/m/Y') }}.</div>
+                    @endif
                 </div>
             </div>
             @if($mailboxes->isEmpty())

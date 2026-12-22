@@ -86,6 +86,51 @@ class NationalizationReminderTest extends TestCase
         $this->get(route('imports.nationalization-reminder', $import->id))->assertSee('El recordatorio de hoy ya se envió');
     }
 
+    /**
+     * Pedido de Heidy (22-dic): el recordatorio va en el mismo hilo del correo
+     * con que se le enviaron los documentos a la agencia.
+     */
+    /** @test */
+    public function the_reminder_is_a_reply_in_the_thread_of_the_documents_email(): void
+    {
+        [$funcionario, $mailbox, $import] = $this->scenario();
+
+        $this->actingAs($funcionario)->post(route('imports.agency-mail.send', $import->id), [
+            'documents' => ['report'], 'recipients' => ['jcorrea@opentrade.com.co'],
+            'mailbox_id' => $mailbox->id, 'subject' => 'Documentos DO VJP26-701 - Vidrios J&P',
+        ])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $documentsId = '<' . Mail::getSwiftMailer()->getTransport()->messages()->first()->getId() . '>';
+
+        $this->get(route('imports.nationalization-reminder', $import->id))->assertOk()
+            ->assertSee('value="RE: Documentos DO VJP26-701 - Vidrios J&amp;P"', false)
+            ->assertSee('en el mismo hilo del correo de documentos');
+
+        $this->post(route('imports.nationalization-reminder.send', $import->id), [
+            'recipients' => ['jcorrea@opentrade.com.co'], 'mailbox_id' => $mailbox->id,
+            'subject' => 'RE: Documentos DO VJP26-701 - Vidrios J&P',
+            'body' => \App\Http\Controllers\NationalizationReminderController::body($import),
+        ])->assertSessionHasNoErrors()->assertSessionHas('success');
+
+        $headers = Mail::getSwiftMailer()->getTransport()->messages()->last()->getHeaders();
+        $this->assertSame($documentsId, $headers->get('In-Reply-To')->getFieldBody());
+        $this->assertSame($documentsId, $headers->get('References')->getFieldBody());
+        $this->assertSame($documentsId, EmailLog::where('context', 'nacionalizacion:' . $import->id)->value('in_reply_to'));
+    }
+
+    /** @test */
+    public function without_a_documents_email_the_reminder_goes_on_its_own(): void
+    {
+        [$funcionario, $mailbox, $import] = $this->scenario();
+
+        $this->actingAs($funcionario)->post(route('imports.nationalization-reminder.send', $import->id), [
+            'recipients' => ['jcorrea@opentrade.com.co'], 'mailbox_id' => $mailbox->id,
+            'subject' => \App\Http\Controllers\NationalizationReminderController::subject($import),
+            'body' => \App\Http\Controllers\NationalizationReminderController::body($import),
+        ])->assertSessionHasNoErrors()->assertSessionHas('success');
+
+        $this->assertNull(Mail::getSwiftMailer()->getTransport()->messages()->first()->getHeaders()->get('In-Reply-To'));
+    }
+
     /** @test */
     public function the_viewer_sees_the_alert_but_cannot_send_reminders(): void
     {

@@ -154,7 +154,7 @@ class ImportAgencyMailController extends Controller
 
             return back()->withInput()->with('error', 'No se pudo enviar el correo: ' . $e->getMessage());
         }
-        EmailLog::create($log + ['status' => 'enviado']);
+        EmailLog::create($log + ['status' => 'enviado', 'message_id' => $mail->messageId()]);
 
         // Copia en Enviados (Gmail la guarda solo).
         $warning = null;

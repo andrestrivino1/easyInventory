@@ -58,6 +58,12 @@ class ComposedMail extends Mailable
         });
     }
 
+    /** Message-ID con que salió el correo ("<...>"), para responder en el mismo hilo. */
+    public function messageId(): ?string
+    {
+        return $this->built ? '<' . $this->built->getId() . '>' : null;
+    }
+
     /** Versión en texto plano del HTML del editor. */
     public static function toText(string $html): string
     {

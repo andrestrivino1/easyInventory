@@ -42,6 +42,20 @@ class NationalizationReminderController extends Controller
         return 'nacionalizacion:' . $import->id;
     }
 
+    /**
+     * Último correo de documentos enviado a la agencia para esta importación: el
+     * recordatorio va como respuesta en ese hilo (pedido de Heidy, 22-dic). Null
+     * si no hay, o si se envió antes de guardar el Message-ID.
+     */
+    public static function thread(Import $import): ?EmailLog
+    {
+        return EmailLog::where('context', 'agencia:' . $import->id)
+            ->where('status', 'enviado')
+            ->whereNotNull('message_id')
+            ->latest('id')
+            ->first();
+    }
+
     /** Ids de las importaciones a las que ya se les envió el recordatorio hoy. */
     public static function sentTodayIds(): array
     {
@@ -58,14 +72,16 @@ class NationalizationReminderController extends Controller
         $import = Import::with('containers')->findOrFail($id);
         $recipients = CustomsAgencyRecipient::orderBy('email')->get();
         $mailboxes = Mailbox::visibleTo(Auth::user());
+        $thread = self::thread($import);
 
         return view('imports.nationalization-reminder', [
+            'thread' => $thread,
             'import' => $import,
             'recipients' => $recipients,
             'defaultTo' => $recipients->pluck('email')->intersect(self::DEFAULT_TO)->values()->all(),
             'mailboxes' => $mailboxes,
             'defaultMailbox' => optional($mailboxes->first(fn ($m) => str_starts_with(strtolower($m->email), self::DEFAULT_FROM)))->id,
-            'subject' => self::subject($import),
+            'subject' => $thread ? self::replySubject($thread->subject) : self::subject($import),
             'body' => self::body($import),
             'history' => EmailLog::with('user')->where('context', self::context($import))->latest()->limit(15)->get(),
         ]);
@@ -101,7 +117,8 @@ class NationalizationReminderController extends Controller
             return back()->withInput()->withErrors(['recipients' => 'Elija al menos un correo de la agencia.']);
         }
 
-        $mail = new ComposedMail($data['subject'], nl2br(e(trim($data['body']))));
+        $inReplyTo = optional(self::thread($import))->message_id;
+        $mail = new ComposedMail($data['subject'], nl2br(e(trim($data['body']))), [], $inReplyTo);
         $mail->from($account->email, $account->name ?: config('mail.from.name'));
 
         $log = [
@@ -111,7 +128,7 @@ class NationalizationReminderController extends Controller
             'cc' => $cc->isNotEmpty() ? $cc->implode(', ') : null,
             'subject' => $data['subject'],
             'attachments' => [],
-            'in_reply_to' => null,
+            'in_reply_to' => $inReplyTo,
             'context' => self::context($import),
         ];
 
@@ -152,6 +169,12 @@ class NationalizationReminderController extends Controller
             . ($import->bl_number ? " - BL {$import->bl_number}" : '')
             . ($days !== null ? " - {$days} días desde el arribo" : '')
             . ' - Vidrios J&P', 0, 255);
+    }
+
+    /** "RE: " + asunto del correo de documentos, para que Outlook y Gmail lo agrupen en el hilo. */
+    public static function replySubject(string $subject): string
+    {
+        return mb_substr(preg_match('/^re:/i', $subject) ? $subject : 'RE: ' . $subject, 0, 255);
     }
 
     public static function body(Import $import): string
