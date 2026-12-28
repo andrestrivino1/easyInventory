@@ -72,6 +72,7 @@
             <div><dt>Fecha fin</dt><dd>{{ $liq->fecha_fin?->format('d/m/Y') }}</dd></div>
             <div><dt>Número MFTO</dt><dd>{{ $liq->numero_mfto ?? '—' }}</dd></div>
             <div><dt>Teléfono empresa</dt><dd>{{ $liq->telefono_empresa ?? '—' }}</dd></div>
+            <div><dt>Factura del flete</dt><dd>{{ $liq->isFacturada() ? $liq->factura_numero . ' (' . $liq->facturada_at?->format('d/m/Y') . ')' : ($liq->numero_mfto ? 'Por facturar' : '—') }}</dd></div>
         </dl>
         <div class="ei-stats" style="border-top:1px solid var(--ei-border);">
             <div class="ei-stat"><div class="ei-stat-label">Valor flete</div><div class="ei-stat-value">{{ $money($liq->valor_flete) }}</div></div>

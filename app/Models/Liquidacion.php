@@ -19,6 +19,7 @@ class Liquidacion extends Model
         'anticipo_empresa', 'anticipo_conductor', 'sobreanticipo', 'descuentos',
         'fecha_inicio', 'fecha_fin',
         'numero_mfto', 'manifiesto_pdf_path', 'valor_flete',
+        'reteica_por_mil', 'factura_numero', 'facturada_at', 'facturada_by',
         'estado', 'motivo_anulacion',
         'sumatoria_gastos_operativos', 'sumatoria_peajes', 'sumatoria_peajes_conductor', 'sumatoria_gastos_totales',
         'total_anticipos', 'saldo_pendiente', 'saldo_viaje', 'ganancia_viaje', 'a_favor_de',
@@ -35,6 +36,8 @@ class Liquidacion extends Model
         'sobreanticipo' => 'integer',
         'descuentos' => 'integer',
         'valor_flete' => 'integer',
+        'reteica_por_mil' => 'float',
+        'facturada_at' => 'date',
         'sumatoria_gastos_operativos' => 'integer',
         'sumatoria_peajes' => 'integer',
         'sumatoria_peajes_conductor' => 'integer',
@@ -48,6 +51,11 @@ class Liquidacion extends Model
     public const ESTADO_BORRADOR = 'borrador';
     public const ESTADO_CERRADA = 'cerrada';
     public const ESTADO_ANULADA = 'anulada';
+
+    /** Factura del flete en Siigo (Paola, 22-dic): producto STC, Retefuente 1 %, ReteICA según el manifiesto. */
+    public const RETEFUENTE_PCT = 1;
+    public const RETEICA_POR_MIL_DEFAULT = 7;
+    public const FACTURA_VENCE_DIAS = 7;
 
     public const AFAVOR_EMPRESA = 'empresa';
     public const AFAVOR_CONDUCTOR = 'conductor';
@@ -130,5 +138,48 @@ class Liquidacion extends Model
     public function hasManifiesto(): bool
     {
         return ! is_null($this->manifiesto_pdf_path);
+    }
+
+    public function facturador(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'facturada_by');
+    }
+
+    /**
+     * Viajes que entran a facturación: no anulados y con número de manifiesto real
+     * (con dígitos; "NO APLICA" o "PARTICULAR" no cuentan).
+     */
+    public function scopeFacturables($query)
+    {
+        return $query->where('estado', '!=', self::ESTADO_ANULADA)
+            ->whereNotNull('numero_mfto')->where('numero_mfto', 'regexp', '[0-9]');
+    }
+
+    /** Viajes no anulados sin número de manifiesto real. */
+    public function scopeSinManifiesto($query)
+    {
+        return $query->where('estado', '!=', self::ESTADO_ANULADA)
+            ->where(fn ($w) => $w->whereNull('numero_mfto')->orWhere('numero_mfto', 'not regexp', '[0-9]'));
+    }
+
+    public function isFacturada(): bool
+    {
+        return filled($this->factura_numero);
+    }
+
+    public function retefuente(): int
+    {
+        return (int) round($this->valor_flete * self::RETEFUENTE_PCT / 100);
+    }
+
+    public function reteica(): int
+    {
+        return (int) round($this->valor_flete * (float) $this->reteica_por_mil / 1000);
+    }
+
+    /** Lo que paga la transportadora: flete menos retenciones (sin IVA: es transporte). */
+    public function totalAPagar(): int
+    {
+        return $this->valor_flete - $this->retefuente() - $this->reteica();
     }
 }

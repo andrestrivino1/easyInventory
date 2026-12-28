@@ -158,13 +158,13 @@ class BlockImporterAccess
             } elseif ($userRole === 'asistente_contable') {
                 // Asistente administrativa y contable: ITR, conductores (con seguridad social) y su correo.
                 $routeName = optional($request->route())->getName();
-                $allowedPrefixes = ['itrs.', 'drivers.', 'mail.', 'payment-supports.'];
+                $allowedPrefixes = ['itrs.', 'drivers.', 'mail.', 'payment-supports.', 'fletes.'];
                 $allowed = in_array($routeName, ['home', 'logout', 'language.switch'], true)
                     || $routeName === null
                     || collect($allowedPrefixes)->contains(fn ($prefix) => str_starts_with((string) $routeName, $prefix));
 
                 if (! $allowed) {
-                    return redirect()->route('itrs.index')->with('error', 'Acceso no autorizado. Solo puedes acceder a ITR, Conductores y Correo.');
+                    return redirect()->route('itrs.index')->with('error', 'Acceso no autorizado. Solo puedes acceder a ITR, Conductores, Correo, Soportes de pago y Fletes por facturar.');
                 }
             }
         }

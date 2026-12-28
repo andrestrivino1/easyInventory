@@ -54,6 +54,7 @@
                 <li><a class="nav-link {{ request()->routeIs('itrs.*') ? 'active' : '' }}" href="{{ route('itrs.index') }}"><i class="bi bi-box-seam"></i> ITR (Desembalaje)</a></li>
                 <li><a class="nav-link {{ request()->routeIs('drivers.*') ? 'active' : '' }}" href="{{ route('drivers.index') }}"><i class="bi bi-truck"></i> {{ __('common.conductores') }}</a></li>
                 <li><a class="nav-link {{ request()->routeIs('payment-supports.*') ? 'active' : '' }}" href="{{ route('payment-supports.index') }}"><i class="bi bi-paperclip"></i> Soportes de pago</a></li>
+                <li><a class="nav-link {{ request()->routeIs('fletes.*') ? 'active' : '' }}" href="{{ route('fletes.index') }}"><i class="bi bi-receipt-cutoff"></i> Fletes por facturar</a></li>
             @elseif($isPlacas)
                 <li><a class="nav-link {{ request()->routeIs('liquidaciones.*') ? 'active' : '' }}" href="{{ route('liquidaciones.index') }}"><i class="bi bi-cash-coin"></i> Liquidación de Viajes</a></li>
             @elseif(!$isImporter && !$isImportViewer)
@@ -109,6 +110,8 @@
             @if($user && $user->rol === 'admin' && !$isImporter && !$isImportViewer)
                 <li><a class="nav-link {{ request()->routeIs('liquidaciones.index') || request()->routeIs('liquidaciones.create') || request()->routeIs('liquidaciones.edit') || request()->routeIs('liquidaciones.show') || request()->routeIs('liquidaciones.routes.*') || request()->routeIs('liquidaciones.gastos.*') ? 'active' : '' }}" href="{{ route('liquidaciones.index') }}"><i class="bi bi-cash-coin"></i>
                         Liquidación de Viajes</a></li>
+                <li><a class="nav-link {{ request()->routeIs('fletes.*') ? 'active' : '' }}" href="{{ route('fletes.index') }}"><i class="bi bi-receipt-cutoff"></i>
+                        Fletes por facturar</a></li>
                 <li><a class="nav-link {{ request()->routeIs('liquidaciones.reportes.*') ? 'active' : '' }}" href="{{ route('liquidaciones.reportes.index') }}"><i class="bi bi-bar-chart-line"></i>
                         Informes</a></li>
                 <li><a class="nav-link {{ request()->routeIs('users.*') ? 'active' : '' }}" href="{{ route('users.index') }}"><i class="bi bi-person"></i>

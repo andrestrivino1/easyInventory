@@ -102,6 +102,16 @@ Route::middleware(['auth'])->prefix('soportes-pago')->name('payment-supports.')-
     Route::delete('archivo/{attachment}', [$supports, 'destroy'])->name('destroy');
 });
 
+// FLETES POR FACTURAR: manifiestos de los viajes y su factura en Siigo (admin y asistente contable)
+Route::middleware(['auth'])->prefix('fletes')->name('fletes.')->group(function () {
+    $fletes = \App\Http\Controllers\FleteFacturacionController::class;
+    Route::get('/', [$fletes, 'index'])->name('index');
+    Route::post('facturar', [$fletes, 'facturar'])->name('facturar');
+    Route::post('{liquidacion}/desmarcar', [$fletes, 'desmarcar'])->name('desmarcar');
+    Route::post('{liquidacion}/reteica', [$fletes, 'reteica'])->name('reteica');
+    Route::get('{liquidacion}/manifiesto', [$fletes, 'manifiesto'])->name('manifiesto');
+});
+
 // REMISIONES: consecutivo VDS-n y clientes con RUT (pedido de Pablo, 29-nov; solo admin)
 Route::middleware(['auth'])->prefix('remisiones')->group(function () {
     $customers = \App\Http\Controllers\RemissionCustomerController::class;
