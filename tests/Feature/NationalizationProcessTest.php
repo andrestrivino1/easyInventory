@@ -57,6 +57,27 @@ class NationalizationProcessTest extends TestCase
     }
 
     /** @test */
+    public function the_delivery_to_transport_keeps_the_chosen_date(): void
+    {
+        $import = $this->arrived('VJP26-615', 6);
+        $url = route('imports.deliver-to-transport', $import->id);
+        $this->actingAs($this->funcionario)->get(route('imports.funcionario-index'))->assertOk()
+            ->assertSee('Fecha de entrega a transporte');
+
+        $this->postJson($url, ['delivered_to_transport_at' => now()->addDay()->toDateString()])
+            ->assertStatus(422)->assertJsonValidationErrors(['delivered_to_transport_at' => 'La fecha de entrega a transporte no puede ser futura.']);
+        $this->postJson($url, ['delivered_to_transport_at' => now()->subDays(7)->toDateString()])
+            ->assertStatus(422)->assertJsonValidationErrors(['delivered_to_transport_at' => 'La fecha de entrega a transporte no puede ser anterior al arribo.']);
+        $this->assertNull($import->fresh()->delivered_to_transport_at);
+
+        $this->postJson($url, ['delivered_to_transport_at' => now()->subDays(2)->toDateString()])
+            ->assertOk()->assertJson(['success' => true]);
+        $this->assertSame(now()->subDays(2)->toDateString(), $import->fresh()->delivered_to_transport_at->toDateString());
+        $this->get(route('imports.funcionario-index'))
+            ->assertSee('Entregada a transporte ' . now()->subDays(2)->format('d/m'));
+    }
+
+    /** @test */
     public function delivered_confirmed_or_nationalized_imports_have_no_alert(): void
     {
         $this->arrived('VJP26-611', 9)->update(['delivered_to_transport_at' => now()]);

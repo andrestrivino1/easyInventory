@@ -230,7 +230,7 @@
                             <div class="imp-progress" title="{{ round($progress) }}% del tránsito"><div style="width: {{ $progress }}%;"></div></div>
                         @endif
                         @if($import->delivered_to_transport_at)
-                            <div class="ei-cell-sub" style="margin-top:4px;"><i class="bi bi-truck"></i> Entregada a transporte</div>
+                            <div class="ei-cell-sub" style="margin-top:4px;"><i class="bi bi-truck"></i> Entregada a transporte {{ $import->delivered_to_transport_at->format('d/m') }}</div>
                         @endif
                         @if($showCredit)
                             <div class="imp-credit-inline">@include('imports.partials.credit-info')</div>

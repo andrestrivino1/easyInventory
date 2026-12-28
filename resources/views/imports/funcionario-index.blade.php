@@ -383,6 +383,10 @@
         <form id="deliverTransportForm" method="POST">
             @csrf
             <div class="form-group">
+                <label for="delivered_to_transport_at">Fecha de entrega a transporte *</label>
+                <input type="date" name="delivered_to_transport_at" id="delivered_to_transport_at" required />
+            </div>
+            <div class="form-group">
                 <label for="delivered_to_transport_by_user_id">Entregado a (opcional)</label>
                 <select name="delivered_to_transport_by_user_id" id="delivered_to_transport_by_user_id" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px;">
                     <option value="">-- Seleccione un usuario --</option>
@@ -558,6 +562,12 @@ function openDeliverTransportModal(importId, doCode) {
     const routeTemplate = '{{ route("imports.deliver-to-transport", 0) }}';
     const url = routeTemplate.replace(/\/0(\/deliver-to-transport)/, '/' + importId + '$1');
     document.getElementById('deliverTransportForm').action = url;
+    // Hoy en hora local: toISOString() daría la fecha de mañana después de las 7 p. m.
+    const now = new Date();
+    const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+    const dateInput = document.getElementById('delivered_to_transport_at');
+    dateInput.max = today;
+    dateInput.value = today;
     document.getElementById('deliverTransportModal').style.display = 'block';
 }
 
@@ -644,7 +654,8 @@ document.getElementById('deliverTransportForm').addEventListener('submit', funct
         method: 'POST',
         body: formData,
         headers: {
-            'X-Requested-With': 'XMLHttpRequest'
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
         }
     })
     .then(response => response.json())
@@ -665,7 +676,7 @@ document.getElementById('deliverTransportForm').addEventListener('submit', funct
             Swal.fire({
                 icon: 'error',
                 title: 'Error',
-                text: data.message || 'Error al procesar',
+                text: Object.values(data.errors || {}).flat()[0] || data.message || 'Error al procesar',
                 toast: true,
                 position: 'top-end',
                 showConfirmButton: false,

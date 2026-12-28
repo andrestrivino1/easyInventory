@@ -1953,12 +1953,22 @@ class ImportController extends Controller
             return redirect()->back()->with('error', 'Esta importación ya fue marcada como entregada a transporte.');
         }
 
+        // La fecha la elige quien registra (pedido de Heidy, 24-dic): a veces se marca días después de entregar.
+        $dateRules = ['nullable', 'date', 'before_or_equal:today'];
+        if ($import->actual_arrival_date) {
+            $dateRules[] = 'after_or_equal:' . \Carbon\Carbon::parse($import->actual_arrival_date)->toDateString();
+        }
         $data = $request->validate([
+            'delivered_to_transport_at' => $dateRules,
             'delivered_to_transport_by_user_id' => 'nullable|exists:users,id',
+        ], [
+            'delivered_to_transport_at.date' => 'La fecha de entrega a transporte no es válida.',
+            'delivered_to_transport_at.before_or_equal' => 'La fecha de entrega a transporte no puede ser futura.',
+            'delivered_to_transport_at.after_or_equal' => 'La fecha de entrega a transporte no puede ser anterior al arribo.',
         ]);
 
         $import->update([
-            'delivered_to_transport_at' => now(),
+            'delivered_to_transport_at' => $data['delivered_to_transport_at'] ?? now(),
             'delivered_to_transport_by_user_id' => $data['delivered_to_transport_by_user_id'] ?? null,
         ]);
 
