@@ -1930,6 +1930,72 @@ class ImportController extends Controller
         return redirect()->back()->with('success', 'Arribo confirmado correctamente.');
     }
 
+    /**
+     * FUNCIONARIO/ADMIN: corregir un arribo ya confirmado (pedido de Heidy, 28-dic).
+     * 'fecha': llegó otro día. 'no_ha_llegado': se confirmó por error; vuelve a
+     * pendiente con la nueva fecha estimada y se borra el ITR que creó el arribo.
+     */
+    public function correctArrival(Request $request, $id)
+    {
+        if (!in_array(Auth::user()->rol, ['funcionario', 'admin'])) {
+            abort(403);
+        }
+
+        // Los errores salen como aviso, igual que en updateProcess().
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'correction' => 'required|in:fecha,no_ha_llegado',
+            'actual_arrival_date' => 'exclude_unless:correction,fecha|required|date|before_or_equal:today',
+            'arrival_date' => 'exclude_unless:correction,no_ha_llegado|required|date|after_or_equal:today',
+        ], [
+            'correction.required' => 'Elija qué quiere corregir del arribo.',
+            'correction.in' => 'Elija qué quiere corregir del arribo.',
+            'actual_arrival_date.required' => 'Escriba la fecha real de llegada.',
+            'actual_arrival_date.date' => 'La fecha real de llegada no es válida.',
+            'actual_arrival_date.before_or_equal' => 'La fecha real de llegada no puede ser futura.',
+            'arrival_date.required' => 'Escriba la nueva fecha estimada de llegada.',
+            'arrival_date.date' => 'La nueva fecha estimada no es válida.',
+            'arrival_date.after_or_equal' => 'La nueva fecha estimada no puede ser anterior a hoy.',
+        ]);
+        if ($validator->fails()) {
+            return redirect()->back()->with('error', $validator->errors()->first());
+        }
+        $data = $validator->validated();
+
+        [$type, $message] = DB::transaction(function () use ($id, $data) {
+            $import = Import::lockForUpdate()->findOrFail($id);
+
+            if ($block = $import->arrivalCorrectionBlock()) {
+                return ['error', "No se puede corregir el arribo de {$import->do_code}: {$block}."];
+            }
+
+            if ($data['correction'] === 'fecha') {
+                if ($import->bl_released_at && $import->bl_released_at->lt(\Carbon\Carbon::parse($data['actual_arrival_date']))) {
+                    return ['error', 'El arribo no puede ser después de la liberación del BL (' . $import->bl_released_at->format('d/m/Y') . ').'];
+                }
+                $import->update(['actual_arrival_date' => $data['actual_arrival_date']]);
+                app(ItrService::class)->moveArrival($import);
+
+                return ['success', "Fecha de arribo de {$import->do_code} corregida."];
+            }
+
+            if ($import->bl_released_at) {
+                return ['error', "{$import->do_code} tiene fecha de liberación del BL. Bórrela primero en Nacionalización si la carga no ha llegado."];
+            }
+            $import->update([
+                'arrival_date' => $data['arrival_date'],
+                'status' => 'pending',
+                'received_at' => null,
+                'actual_arrival_date' => null,
+                'arrival_confirmed_by_user_id' => null,
+            ]);
+            $import->itr()->delete();
+
+            return ['success', "Se quitó el arribo de {$import->do_code}; quedó pendiente con la nueva fecha estimada."];
+        });
+
+        return redirect()->back()->with($type, $message);
+    }
+
     // FUNCIONARIO: Marcar como entregado a transporte (solo después de confirmar arribo)
     public function deliverToTransport(Request $request, $id)
     {

@@ -70,6 +70,7 @@ Route::middleware(['auth'])->group(function () {
     // FUNCIONARIO routes
     Route::get('imports-funcionario', [ImportController::class, 'funcionarioIndex'])->name('imports.funcionario-index');
     Route::post('imports/{id}/update-arrival', [ImportController::class, 'updateArrival'])->name('imports.update-arrival');
+    Route::post('imports/{id}/corregir-arribo', [ImportController::class, 'correctArrival'])->name('imports.correct-arrival');
     Route::post('imports/{id}/update-estimated-arrival', [ImportController::class, 'updateEstimatedArrival'])->name('imports.update-estimated-arrival');
     Route::post('imports/{id}/deliver-to-transport', [ImportController::class, 'deliverToTransport'])->name('imports.deliver-to-transport');
     Route::post('imports/{id}/proceso', [ImportController::class, 'updateProcess'])->name('imports.update-process');

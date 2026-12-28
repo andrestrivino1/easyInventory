@@ -234,6 +234,28 @@ class Import extends Model
             || $this->isNationalized();
     }
 
+    /**
+     * Por qué ya no se puede corregir el arribo (pedido de Heidy, 28-dic), o null si se puede:
+     * con pasos posteriores registrados, moverlo dejaría datos reales sin sustento.
+     */
+    public function arrivalCorrectionBlock(): ?string
+    {
+        if (! $this->actual_arrival_date) {
+            return 'no tiene el arribo confirmado';
+        }
+        if ($this->isNationalized()) {
+            return 'ya está nacionalizada';
+        }
+        if ($this->isDeliveredToTransport()) {
+            return 'ya se entregó a transporte';
+        }
+        if ($this->isAdminConfirmed()) {
+            return 'ya la confirmó el administrador';
+        }
+
+        return $this->itr && $this->itr->hasProgress() ? 'su ITR ya tiene fechas o evidencias registradas' : null;
+    }
+
     /** Si ya se nacionalizó (con fecha, o marcada con el botón antiguo sin fecha). */
     public function isNationalized(): bool
     {

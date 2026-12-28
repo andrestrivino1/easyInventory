@@ -41,6 +41,13 @@ class Itr extends Model
         return $this->hasMany(ItrDateHistory::class)->orderByDesc('created_at');
     }
 
+    /** Ya se trabajó sobre el ITR: tiene retiro, vaciado, devolución o evidencias. */
+    public function hasProgress(): bool
+    {
+        return $this->fecha_retiro_contenedor || $this->fecha_vaciado_contenedor || $this->fecha_devolucion_contenedor
+            || $this->evidencia_tiquete_retiro_pdf || $this->evidencia_tiquete_devolucion_pdf || $this->evidencia_fotos_pdf;
+    }
+
     /** Contenedor ya devuelto: deja de contar el vencimiento. */
     public function isReturned(): bool
     {

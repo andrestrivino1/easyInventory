@@ -175,6 +175,7 @@
                     // Mientras no haya llegado, el funcionario puede correr la fecha estimada si se atrasa.
                     if ($isFuncionario && $arrivalPending) $menu[] = 'estimated';
                     if ($canProcess && $primary !== 'process') $menu[] = 'process';
+                    if ($canProcess && !$import->arrivalCorrectionBlock()) $menu[] = 'correct-arrival';
                     if ($canProcess && $nationalizationAlert) $menu[] = 'reminder';
                     if ($isFuncionario && $deliveryPending && $primary !== 'deliver') $menu[] = 'deliver';
                     if ($canReport) $menu[] = 'report';
@@ -306,6 +307,9 @@
                                                     @break
                                                 @case('process')
                                                     <li><button type="button" class="dropdown-item" onclick="openProcessModal(this)" data-process='@json($processData)'><i class="bi bi-flag"></i> Proceso: BL, nacionalización y salida</button></li>
+                                                    @break
+                                                @case('correct-arrival')
+                                                    <li><button type="button" class="dropdown-item" onclick="openCorrectArrivalModal(this)" data-url="{{ route('imports.correct-arrival', $import->id) }}" data-do="{{ $import->do_code }}" data-arrival="{{ $processData['arrival'] }}" data-eta="{{ $arrivalDate ? $arrivalDate->format('Y-m-d') : '' }}"><i class="bi bi-calendar-x"></i> Corregir arribo</button></li>
                                                     @break
                                                 @case('reminder')
                                                     <li><a class="dropdown-item" href="{{ route('imports.nationalization-reminder', $import->id) }}"><i class="bi bi-envelope-exclamation"></i> Recordatorio de nacionalización</a></li>
@@ -510,6 +514,62 @@ function openProcessModal(button) {
     document.getElementById('process_released').value = d.released || '';
     form.querySelectorAll('input[name="customs_release_type"]').forEach(r => r.checked = r.value === (d.type || ''));
     bootstrap.Modal.getOrCreateInstance(document.getElementById('processModal')).show();
+}
+</script>
+
+{{-- Corregir un arribo confirmado por error o con otra fecha (pedido de Heidy, 28-dic). --}}
+<div class="modal fade" id="correctArrivalModal" tabindex="-1" aria-labelledby="correctArrivalTitle">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" id="correctArrivalForm">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title" id="correctArrivalTitle">Corregir arribo</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="d-block mb-2"><input type="radio" name="correction" value="no_ha_llegado" required> La carga todavía no ha llegado</label>
+                    <div class="mb-3 ps-4" data-correction="no_ha_llegado">
+                        <label class="form-label" for="correct_eta">Nueva fecha estimada de llegada</label>
+                        <input type="date" class="form-control" name="arrival_date" id="correct_eta" min="{{ now()->toDateString() }}" required>
+                        <p class="ei-cell-sub" style="margin:6px 0 0;">Se quita el arribo, la importación vuelve a pendiente y se borra el ITR que se creó al confirmarlo.</p>
+                    </div>
+                    <label class="d-block mb-2"><input type="radio" name="correction" value="fecha" required> Sí llegó, pero en otra fecha</label>
+                    <div class="mb-1 ps-4" data-correction="fecha">
+                        <label class="form-label" for="correct_arrival">Fecha real de llegada</label>
+                        <input type="date" class="form-control" name="actual_arrival_date" id="correct_arrival" max="{{ now()->toDateString() }}" required>
+                        <p class="ei-cell-sub" style="margin:6px 0 0;">También se actualizan la llegada y el vencimiento del ITR.</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="ei-btn ei-btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="ei-btn ei-btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+// Solo se ve y se envía la fecha de la opción elegida.
+function syncCorrectArrival() {
+    const form = document.getElementById('correctArrivalForm');
+    const chosen = form.querySelector('input[name="correction"]:checked')?.value;
+    form.querySelectorAll('[data-correction]').forEach(box => {
+        box.hidden = box.dataset.correction !== chosen;
+        box.querySelector('input').disabled = box.hidden;
+    });
+}
+document.querySelectorAll('#correctArrivalForm input[name="correction"]').forEach(r => r.addEventListener('change', syncCorrectArrival));
+function openCorrectArrivalModal(button) {
+    const d = button.dataset;
+    const eta = document.getElementById('correct_eta');
+    document.getElementById('correctArrivalForm').action = d.url;
+    document.getElementById('correctArrivalTitle').textContent = 'Corregir arribo · ' + d.do;
+    document.getElementById('correct_arrival').value = d.arrival;
+    eta.value = d.eta >= eta.min ? d.eta : '';
+    document.querySelectorAll('#correctArrivalForm input[name="correction"]').forEach(r => r.checked = false);
+    syncCorrectArrival();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('correctArrivalModal')).show();
 }
 </script>
 @endif

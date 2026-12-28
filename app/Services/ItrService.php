@@ -22,9 +22,25 @@ class ItrService
                 'bl_number' => $import->bl_number,
                 'fecha_llegada' => $fechaLlegada,
                 'dias_libres' => $diasLibres,
-                // Fecha vencimiento = fecha llegada + días libres - 4 días (por defecto)
-                'fecha_vencimiento' => $fechaLlegada->copy()->addDays(max(0, $diasLibres - 4)),
+                'fecha_vencimiento' => $this->dueDate($fechaLlegada, $diasLibres),
             ]
         );
+    }
+
+    /** Se corrigió la fecha del arribo: el ITR toma la nueva llegada y su vencimiento. */
+    public function moveArrival(Import $import): void
+    {
+        $itr = $this->ensureForImport($import);
+        $fechaLlegada = Carbon::parse($import->actual_arrival_date)->startOfDay();
+        $itr->update([
+            'fecha_llegada' => $fechaLlegada,
+            'fecha_vencimiento' => $this->dueDate($fechaLlegada, (int) $itr->dias_libres),
+        ]);
+    }
+
+    /** Fecha vencimiento = fecha llegada + días libres - 4 días (por defecto) */
+    private function dueDate(Carbon $fechaLlegada, int $diasLibres): Carbon
+    {
+        return $fechaLlegada->copy()->addDays(max(0, $diasLibres - 4));
     }
 }
